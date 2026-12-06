@@ -1176,6 +1176,7 @@ std::unordered_map<std::string, locationIndexEnum> itemNameToLocationMap
 	{ "tuna", locationIndexEnum_Obtain50Tuna },
 	{ "koifish", locationIndexEnum_Obtain50KoiFish },
 	{ "lobster", locationIndexEnum_Obtain50Lobster },
+	{ "eel", locationIndexEnum_Obtain50Eel },
 	{ "pufferfish", locationIndexEnum_Obtain50Pufferfish },
 	{ "mantaray", locationIndexEnum_Obtain50MantaRay },
 	{ "turtle", locationIndexEnum_Obtain50Turtle },
