@@ -64,6 +64,8 @@ extern std::unordered_set<locationIndexEnum> holoHouseRandomizationLocations;
 extern std::unordered_set<locationIndexEnum> enemyCheckLocations;
 extern std::unordered_map<goalIndexEnum, std::unordered_set<locationIndexEnum>> goalIndexToLocationListMap;
 extern std::map<locationIndexEnum, std::vector<std::string>> locationToCharacterNameMap;
+extern bool isLoadingAPSave;
+extern std::string curSaveName;
 
 
 // Helper functions
@@ -189,9 +191,13 @@ bool hasInvalidField = false;
 bool is2xStageTimer = false;
 bool enableDebugLogs = false;
 bool enableDemoWindow = false;
+bool isManualSaveLoadOpen = false;
 int connectTimer = 0;
 
-void handleGameplayMenu()
+std::vector<std::string> manualSaveLoadList;
+std::string curManualSave;
+
+void handleGameplayMenu(CInstance* Self)
 {
 	const ImGuiViewport* main_viewport = ImGui::GetMainViewport();
 	ImGui::SetNextWindowPos(ImVec2(main_viewport->WorkPos.x + 800, main_viewport->WorkPos.y), ImGuiCond_FirstUseEver);
@@ -258,6 +264,66 @@ void handleGameplayMenu()
 	if (ImGui::BeginTabItem("Game Options"))
 	{
 		ImGui::Checkbox("Enable 2x Stage Timer", &is2xStageTimer);
+		ImGui::EndTabItem();
+	}
+
+	if (ImGui::BeginTabItem("Manual Save Load"))
+	{
+		if (ImGui::BeginCombo("##Save Name", curManualSave.c_str()))
+		{
+			if (!isManualSaveLoadOpen)
+			{
+				RValue saveDir;
+				g_ModuleInterface->GetBuiltin("game_save_id", nullptr, NULL_INDEX, saveDir);
+				manualSaveLoadList.clear();
+				for (const auto& dir : std::filesystem::directory_iterator(saveDir.ToString()))
+				{
+					if (dir.is_regular_file())
+					{
+						std::string fileName = dir.path().filename().string();
+						if (fileName.contains("ArchipelagoSave"))
+						{
+							manualSaveLoadList.push_back(fileName);
+						}
+					}
+				}
+				isManualSaveLoadOpen = true;
+			}
+
+			for (auto& manualSaveLoad : manualSaveLoadList)
+			{
+				const bool is_selected = (manualSaveLoad.compare(curManualSave) == 0);
+				if (ImGui::Selectable(manualSaveLoad.c_str(), is_selected))
+				{
+					curManualSave = manualSaveLoad;
+				}
+			}
+			ImGui::EndCombo();
+		}
+		else
+		{
+			isManualSaveLoadOpen = false;
+		}
+
+		ImGui::SameLine();
+
+		if (ImGui::Button("Load Save"))
+		{
+			curSaveName = curManualSave;
+			loggingCallback(std::format("Loading save {}", curManualSave));
+			isLoadingAPSave = true;
+			RValue result;
+			RValue attackController = g_ModuleInterface->CallBuiltin("instance_find", { objAttackControllerIndex, 0 });
+			if (attackController.ToInt32() < 0)
+			{
+				origInitialPlayerSaveLoadScript(Self, nullptr, result, 0, nullptr);
+			}
+			else
+			{
+				origLoadPlayerSaveScript(Self, nullptr, result, 0, nullptr);
+			}
+			isLoadingAPSave = false;
+		}
 		ImGui::EndTabItem();
 	}
 
@@ -612,7 +678,7 @@ void handleArchipelagoMenu(CInstance* Self)
 void handleImGUI(CInstance* Self)
 {
 	handleLogMenu();
-	handleGameplayMenu();
+	handleGameplayMenu(Self);
 	handleArchipelagoMenu(Self);
 	if (enableDemoWindow)
 	{

@@ -40,6 +40,7 @@ extern int endGoal;
 extern bool isLocationHintEnabled;
 extern int enhancementLevel;
 extern bool enableDebugLogs;
+extern std::string curSaveName;
 
 std::random_device rd;
 std::default_random_engine randomGenerator(rd());
@@ -176,8 +177,8 @@ void InputManagerStepBefore(std::tuple<CInstance*, CInstance*, CCode*, int, RVal
 							minSaveIndex++;
 						}
 						serverSaveID = minSaveIndex;
-						std::string apSaveName = std::format("ArchipelagoSave_{}_{}.dat", apPlayerName, minSaveIndex);
-						loggingCallback(std::format("Server save not found. Creating new save {}", apSaveName));
+						curSaveName = std::format("ArchipelagoSave_{}_{}.dat", apPlayerName, minSaveIndex);
+						loggingCallback(std::format("Server save not found. Creating new save {}", curSaveName));
 
 						serverSaveIDSetRequest.key = "HoloCureArchipelagoModSave" + std::to_string(AP_GetPlayerID());
 						serverSaveIDSetRequest.operations = { { "replace", &serverSaveID } };
@@ -189,14 +190,14 @@ void InputManagerStepBefore(std::tuple<CInstance*, CInstance*, CCode*, int, RVal
 					}
 					else
 					{
-						std::string apSaveName = std::format("ArchipelagoSave_{}_{}.dat", apPlayerName, serverSaveID);
+						curSaveName = std::format("ArchipelagoSave_{}_{}.dat", apPlayerName, serverSaveID);
 						RValue result;
 						RValue saveName[1];
-						saveName[0] = apSaveName.c_str();
+						saveName[0] = curSaveName.c_str();
 						origFileExistsFunc(result, Self, nullptr, 1, saveName);
 						if (result.ToBoolean())
 						{
-							loggingCallback(std::format("Loading save {}", apSaveName));
+							loggingCallback(std::format("Loading save {}", curSaveName));
 							isLoadingAPSave = true;
 							RValue attackController = g_ModuleInterface->CallBuiltin("instance_find", { objAttackControllerIndex, 0 });
 							if (attackController.ToInt32() < 0)
@@ -211,7 +212,7 @@ void InputManagerStepBefore(std::tuple<CInstance*, CInstance*, CCode*, int, RVal
 						}
 						else
 						{
-							loggingCallback(std::format("{} not found. Creating new save", apSaveName));
+							loggingCallback(std::format("{} not found. Creating new save", curSaveName));
 							origSavePlayerSaveScript(Self, nullptr, result, 0, nullptr);
 						}
 					}
@@ -518,6 +519,10 @@ bool isInSelectChar = false;
 void CharSelectCreateBefore(std::tuple<CInstance*, CInstance*, CCode*, int, RValue*>& Args)
 {
 	isInSelectChar = true;
+	RValue playerSave = g_ModuleInterface->CallBuiltin("variable_global_get", { "PlayerSave" });
+	RValue unlockedStages = g_ModuleInterface->CallBuiltin("ds_map_find_value", { playerSave, "unlockedStages" });
+	RValue timeModeUnlocked = g_ModuleInterface->CallBuiltin("array_contains", { unlockedStages, "TIME STAGE 1" });
+	g_ModuleInterface->CallBuiltin("ds_map_set", { playerSave, "timeModeUnlocked", timeModeUnlocked });
 }
 
 void CharSelectCreateAfter(std::tuple<CInstance*, CInstance*, CCode*, int, RValue*>& Args)

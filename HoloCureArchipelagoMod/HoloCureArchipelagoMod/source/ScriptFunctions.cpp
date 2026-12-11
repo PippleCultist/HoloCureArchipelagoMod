@@ -20,6 +20,7 @@ extern std::unordered_map<std::string, locationIndexEnum> enemyIDToLocationMap;
 extern std::map<itemIndexEnum, int> curObtainedItems;
 extern bool enableDebugLogs;
 
+std::string curSaveName;
 std::unordered_set<locationIndexEnum> obtainedLocationSet;
 
 int curFrameNum = 0;
@@ -78,7 +79,7 @@ RValue& newDSMapSecureLoadBefore(CInstance* Self, CInstance* Other, RValue& Retu
 	if (Args[0]->ToString().compare("save_n.dat") == 0)
 	{
 		RValue** args = new RValue * [1];
-		RValue saveName = std::format("ArchipelagoSave_{}_{}.dat", apPlayerName, serverSaveID).c_str();
+		RValue saveName = curSaveName.c_str();
 		args[0] = &saveName;
 		callbackManagerInterfacePtr->CancelOriginalFunction();
 		return origNewDSMapMapSecureLoadScript(Self, Other, ReturnValue, numArgs, args);
@@ -102,7 +103,7 @@ RValue& newDSMapSecureSaveBefore(CInstance* Self, CInstance* Other, RValue& Retu
 		}
 		RValue** args = new RValue*[2];
 		RValue playerSave = g_ModuleInterface->CallBuiltin("variable_global_get", { "PlayerSave" });
-		RValue saveName = std::format("ArchipelagoSave_{}_{}.dat", apPlayerName, serverSaveID).c_str();
+		RValue saveName = curSaveName.c_str();
 		args[0] = &playerSave;
 		args[1] = &saveName;
 		callbackManagerInterfacePtr->CancelOriginalFunction();
