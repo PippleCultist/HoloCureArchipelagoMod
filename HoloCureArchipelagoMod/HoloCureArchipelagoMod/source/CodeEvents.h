@@ -12,3 +12,7 @@ void CharSelectDrawAfter(std::tuple<CInstance*, CInstance*, CCode*, int, RValue*
 void AchievementsOther10After(std::tuple<CInstance*, CInstance*, CCode*, int, RValue*>& Args);
 void ShopCreateAfter(std::tuple<CInstance*, CInstance*, CCode*, int, RValue*>& Args);
 void PlayerManagerStepBefore(std::tuple<CInstance*, CInstance*, CCode*, int, RValue*>& Args);
+void StageManagerStepBefore(std::tuple<CInstance*, CInstance*, CCode*, int, RValue*>& Args);
+void StageManagerStepAfter(std::tuple<CInstance*, CInstance*, CCode*, int, RValue*>& Args);
+void PlayerManagerDraw64Before(std::tuple<CInstance*, CInstance*, CCode*, int, RValue*>& Args);
+void PlayerManagerDraw64After(std::tuple<CInstance*, CInstance*, CCode*, int, RValue*>& Args);

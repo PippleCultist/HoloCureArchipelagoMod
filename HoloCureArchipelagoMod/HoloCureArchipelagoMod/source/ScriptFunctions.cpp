@@ -13,11 +13,13 @@ extern CallbackManagerInterface* callbackManagerInterfacePtr;
 
 extern std::unordered_map<std::string, itemIndexEnum> shopIDToIndexMap;
 extern int serverSaveID;
-extern bool hasLoadedSave;
 extern std::string apPlayerName;
 extern std::unordered_map<std::string, locationIndexEnum> itemNameToLocationMap;
 extern std::unordered_map<std::string, locationIndexEnum> enemyIDToLocationMap;
 extern std::map<itemIndexEnum, int> curObtainedItems;
+extern std::unordered_map<std::string, itemIndexEnum> IDToProgressiveWeaponMap;
+extern std::unordered_map<std::string, itemIndexEnum> IDToProgressiveItemMap;
+extern bool isItemLevelCapsEnabled;
 extern bool enableDebugLogs;
 
 std::string curSaveName;
@@ -96,7 +98,7 @@ RValue& newDSMapSecureSaveBefore(CInstance* Self, CInstance* Other, RValue& Retu
 	}
 	if (Args[1]->ToString().compare("save_n.dat") == 0)
 	{
-		if (!hasLoadedSave)
+		if (curSaveName.empty())
 		{
 			callbackManagerInterfacePtr->CancelOriginalFunction();
 			return ReturnValue;
@@ -412,5 +414,162 @@ RValue& DieEnemyCreateBefore(CInstance* Self, CInstance* Other, RValue& ReturnVa
 
 	sendAPCheck(Self, find->second);
 
+	return ReturnValue;
+}
+
+std::unordered_map<std::string, int> origItemMaxLevel;
+
+RValue& GeneratePossibleOptionsPlayerManagerOther23Before(CInstance* Self, CInstance* Other, RValue& ReturnValue, int numArgs, RValue** Args)
+{
+	if (isItemLevelCapsEnabled)
+	{
+		RValue itemsMap = getInstanceVariable(Self, GML_ITEMS);
+		RValue weapons = getInstanceVariable(Self, GML_weapons);
+		RValue playerCharacter = getInstanceVariable(Self, GML_playerCharacter);
+		if (!g_ModuleInterface->CallBuiltin("instance_exists", { playerCharacter }).ToBoolean())
+		{
+			playerCharacter = getInstanceVariable(Self, GML_playerSnapshot);
+		}
+		RValue unlockedItems = getInstanceVariable(Self, GML_unlockedItems);
+		int arrLen = g_ModuleInterface->CallBuiltin("array_length", { unlockedItems }).ToInt32();
+
+		origItemMaxLevel.clear();
+		for (int i = 0; i < arrLen; i++)
+		{
+			RValue curUnlockedItemKey = unlockedItems[i];
+			RValue curUnlockedItem = g_ModuleInterface->CallBuiltin("ds_map_find_value", { itemsMap, curUnlockedItemKey });
+			origItemMaxLevel[curUnlockedItemKey.ToString()] = getInstanceVariable(curUnlockedItem, GML_maxLevel).ToInt32();
+			setInstanceVariable(curUnlockedItem, GML_maxLevel, curObtainedItems[IDToProgressiveItemMap[curUnlockedItemKey.ToString()]]);
+		}
+
+		RValue weaponNames = g_ModuleInterface->CallBuiltin("variable_struct_get_names", { weapons });
+		arrLen = g_ModuleInterface->CallBuiltin("array_length", { weaponNames }).ToInt32();
+		for (int i = 0; i < arrLen; i++)
+		{
+			RValue curWeaponName = weaponNames[i];
+			RValue curWeapon = g_ModuleInterface->CallBuiltin("variable_struct_get", { weapons, curWeaponName });
+			if (!IDToProgressiveWeaponMap.contains(curWeaponName.ToString()))
+			{
+				RValue charSelected = g_ModuleInterface->CallBuiltin("variable_global_get", { "charSelected" });
+				RValue attackID = getInstanceVariable(charSelected, GML_attackID);
+				if (curWeaponName.ToString().compare(attackID.ToCString()) != 0)
+				{
+					loggingCallback(std::format("Couldn't find weapon: {}", curWeaponName.ToString()));
+				}
+				continue;
+			}
+			setInstanceVariable(curWeapon, GML_maxLevel, curObtainedItems[IDToProgressiveWeaponMap[curWeaponName.ToString()]]);
+		}
+
+		RValue attacks = getInstanceVariable(playerCharacter, GML_attacks);
+		RValue attackNames = g_ModuleInterface->CallBuiltin("ds_map_keys_to_array", { attacks });
+		int attacksNamesLength = g_ModuleInterface->CallBuiltin("ds_map_size", { attacks }).ToInt32();
+		for (int i = 0; i < attacksNamesLength; i++)
+		{
+			RValue curAttackName = attackNames[i];
+			RValue curWeapon = g_ModuleInterface->CallBuiltin("ds_map_find_value", { attacks, curAttackName });
+			RValue config = getInstanceVariable(curWeapon, GML_config);
+			RValue optionType = getInstanceVariable(config, GML_optionType);
+			if (optionType.ToString().compare("Skill") != 0)
+			{
+				if (!IDToProgressiveWeaponMap.contains(curAttackName.ToString()))
+				{
+					RValue charSelected = g_ModuleInterface->CallBuiltin("variable_global_get", { "charSelected" });
+					RValue attackID = getInstanceVariable(charSelected, GML_attackID);
+					if (curAttackName.ToString().compare(attackID.ToCString()) != 0)
+					{
+						loggingCallback(std::format("Couldn't find weapon: {}", curAttackName.ToString()));
+					}
+					continue;
+				}
+				setInstanceVariable(config, GML_maxLevel, curObtainedItems[IDToProgressiveWeaponMap[curAttackName.ToString()]]);
+			}
+		}
+	}
+	return ReturnValue;
+}
+
+RValue& GeneratePossibleOptionsPlayerManagerOther23After(CInstance* Self, CInstance* Other, RValue& ReturnValue, int numArgs, RValue** Args)
+{
+	if (isItemLevelCapsEnabled)
+	{
+		RValue itemsMap = getInstanceVariable(Self, GML_ITEMS);
+		RValue weapons = getInstanceVariable(Self, GML_weapons);
+		RValue playerCharacter = getInstanceVariable(Self, GML_playerCharacter);
+		if (!g_ModuleInterface->CallBuiltin("instance_exists", { playerCharacter }).ToBoolean())
+		{
+			playerCharacter = getInstanceVariable(Self, GML_playerSnapshot);
+		}
+		RValue unlockedItems = getInstanceVariable(Self, GML_unlockedItems);
+		int arrLen = g_ModuleInterface->CallBuiltin("array_length", { unlockedItems }).ToInt32();
+
+		for (int i = 0; i < arrLen; i++)
+		{
+			RValue curUnlockedItemKey = unlockedItems[i];
+			RValue curUnlockedItem = g_ModuleInterface->CallBuiltin("ds_map_find_value", { itemsMap, curUnlockedItemKey });
+			setInstanceVariable(curUnlockedItem, GML_maxLevel, origItemMaxLevel[curUnlockedItemKey.ToString()]);
+		}
+
+		RValue weaponNames = g_ModuleInterface->CallBuiltin("variable_struct_get_names", { weapons });
+		arrLen = g_ModuleInterface->CallBuiltin("array_length", { weaponNames }).ToInt32();
+		for (int i = 0; i < arrLen; i++)
+		{
+			RValue curWeaponName = weaponNames[i];
+			RValue curWeapon = g_ModuleInterface->CallBuiltin("variable_struct_get", { weapons, curWeaponName });
+			// Assume weapon max level is going to remain 7 for now
+			setInstanceVariable(curWeapon, GML_maxLevel, 7);
+		}
+
+		RValue attacks = getInstanceVariable(playerCharacter, GML_attacks);
+		RValue attackNames = g_ModuleInterface->CallBuiltin("ds_map_keys_to_array", { attacks });
+		int attacksNamesLength = g_ModuleInterface->CallBuiltin("ds_map_size", { attacks }).ToInt32();
+		for (int i = 0; i < attacksNamesLength; i++)
+		{
+			RValue curAttackName = attackNames[i];
+			RValue curWeapon = g_ModuleInterface->CallBuiltin("ds_map_find_value", { attacks, curAttackName });
+			RValue config = getInstanceVariable(curWeapon, GML_config);
+			RValue optionType = getInstanceVariable(config, GML_optionType);
+			if (optionType.ToString().compare("Skill") != 0)
+			{
+				// Assume weapon max level is going to remain 7 for now
+				setInstanceVariable(config, GML_maxLevel, 7);
+			}
+		}
+	}
+	return ReturnValue;
+}
+
+RValue& AddAttackPlayerManagerOther24After(CInstance* Self, CInstance* Other, RValue& ReturnValue, int numArgs, RValue** Args)
+{
+	RValue weapons = getInstanceVariable(Self, GML_weapons);
+	RValue curWeapon = g_ModuleInterface->CallBuiltin("variable_struct_get", { weapons, *Args[0] });
+	RValue level = getInstanceVariable(curWeapon, GML_level);
+
+	auto find = itemNameToLocationMap.find(Args[0]->ToString());
+	if (find != itemNameToLocationMap.end())
+	{
+		// Weapons are 1-indexed while items are 0-indexed
+		sendAPCheck(Self, static_cast<locationIndexEnum>(find->second + level.ToInt32() - 1));
+	}
+	return ReturnValue;
+}
+
+RValue& AddItemPlayerManagerOther24After(CInstance* Self, CInstance* Other, RValue& ReturnValue, int numArgs, RValue** Args)
+{
+	RValue itemsMap = getInstanceVariable(Self, GML_ITEMS);
+	RValue curItem = g_ModuleInterface->CallBuiltin("ds_map_find_value", { itemsMap, *Args[0] });
+	RValue level = getInstanceVariable(curItem, GML_level);
+	RValue maxLevel = getInstanceVariable(curItem, GML_maxLevel);
+
+	// Prevent super items from causing issues
+	if (level.ToInt32() < maxLevel.ToInt32())
+	{
+		auto find = itemNameToLocationMap.find(Args[0]->ToString());
+		if (find != itemNameToLocationMap.end())
+		{
+			sendAPCheck(Self, static_cast<locationIndexEnum>(find->second + level.ToInt32()));
+		}
+	}
+	
 	return ReturnValue;
 }

@@ -1,5 +1,5 @@
 from __future__ import annotations
-from rule_builder.rules import Has, HasAll, HasAny, And, Rule, CanReachLocation
+from rule_builder.rules import Has, HasAll, HasAny, And, Rule, CanReachLocation, OptionFilter
 
 from typing import TYPE_CHECKING
 
@@ -14,7 +14,8 @@ from .items import HoloCureItem
 if TYPE_CHECKING:
 	from .world import HoloCureWorld
 
-from .options import EndGoal
+from Options import OptionError
+from .options import EndGoal, EnableItemLevelCaps
 
 gachikoi_rule = Has("Fandom Shop Upgrade") & Has("Progressive Stage", 3) & Has("Progressive Stage (Hard)", 2)
 
@@ -23,6 +24,11 @@ def stage_rule_requirement(stage_num: int, is_hard_stage: bool) -> Rule:
 		return Has("Progressive Stage", stage_num) & Has("ATK Progressive Shop Upgrade", stage_num) & Has("SPD Progressive Shop Upgrade", stage_num)
 	else:
 		return Has("Progressive Stage (Hard)", stage_num) & Has("ATK Progressive Shop Upgrade", stage_num + 4) & Has("SPD Progressive Shop Upgrade", stage_num + 4)
+
+def item_level_requirement(item_name: str, level: int) -> Rule:
+	return Has(item_name, options=[OptionFilter(EnableItemLevelCaps, 0)]) | Has("Progressive " + item_name, options=[OptionFilter(EnableItemLevelCaps, 1)], count=level)
+
+# TODO: Should probably look into FromOption for RuleBuilder for shop prices
 
 class LocationData:
 
@@ -154,46 +160,46 @@ location_data = [
 	LocationData(117, "Unlock all characters", "Menu", ["All"], HasAll("Amelia Watson", "Gawr Gura", "Ninomae Inanis", "Takanashi Kiara", "Mori Calliope", "Hakos Baelz", "Ouro Kronii", "Ceres Fauna", "Nanashi Mumei", "Tsukumo Sana", "IRyS", "Shirakami Fubuki", "Ookami Mio", "Nekomata Okayu", "Inugami Korone", "Tokino Sora", "AZki", "Roboco-san", "Hoshimachi Suisei", "Sakura Miko", "Akai Haato", "Yozora Mel", "Natsuiro Matsuri", "Aki Rosenthal", "Yuzuki Choco", "Oozora Subaru", "Murasaki Shion", "Nakiri Ayame", "Minato Aqua", "Moona Hoshinova", "Airani Iofifteen", "Ayunda Risu", "Kureiji Ollie", "Pavolia Reine", "Anya Melfissa", "Kobo Kanaeru", "Kaela Kovalskia", "Vestia Zeta", "Usada Pekora", "Shirogane Noel", "Shiranui Flare", "Houshou Marine", "Kiryu Coco", "Amane Kanata", "Tsunomaki Watame", "Tokoyami Towa", "Himemori Luna")),
 	LocationData(118, "Unlock and use a character's special", "Stage", [], Has("Special Attack Shop Upgrade")),
 	LocationData(119, "Destroy a Yagoo Statue", "Stage", []),
-	LocationData(120, "Use an anvil", "Stage", [], Has("Credit Card")),
-	LocationData(121, "Reach 10 minutes with Cutting Board or related weapons using certain characters", "Stage", ["Amane Kanata", "Gawr Gura", "Hoshimachi Suisei", "Kobo Kanaeru", "Kureiji Ollie", "Murasaki Shion", "Natsuiro Matsuri", "Ninomae Inanis"], And(Has("Cutting Board"), HasAny("Amane Kanata", "Gawr Gura", "Hoshimachi Suisei", "Kobo Kanaeru", "Kureiji Ollie", "Murasaki Shion", "Natsuiro Matsuri", "Ninomae Inanis"))),
-	LocationData(122, "Complete a stage using Plug-In Type Asacoco", "Stage", [], Has("Plug Type Asacoco")),
+	LocationData(120, "Use an anvil", "Stage", [], item_level_requirement("Credit Card", 1)),
+	LocationData(121, "Reach 10 minutes with Cutting Board or related weapons using certain characters", "Stage", ["Amane Kanata", "Gawr Gura", "Hoshimachi Suisei", "Kobo Kanaeru", "Kureiji Ollie", "Murasaki Shion", "Natsuiro Matsuri", "Ninomae Inanis"], And(item_level_requirement("Cutting Board", 1), HasAny("Amane Kanata", "Gawr Gura", "Hoshimachi Suisei", "Kobo Kanaeru", "Kureiji Ollie", "Murasaki Shion", "Natsuiro Matsuri", "Ninomae Inanis"))),
+	LocationData(122, "Complete a stage using Plug-In Type Asacoco", "Stage", [], item_level_requirement("Plug Type Asacoco", 1)),
 	LocationData(123, "Have 5000 coins", "Menu", []),
-	LocationData(124, "Have 1,000,000 coins", "Menu", [], (Has("Progressive Rod", 4) & Has("Progressive Axe", 7) & Has("Progressive Pickaxe", 7)) | And(Has("Super Chatto Time!"), Has("Money Gain Up Progressive Shop Upgrade", 8), Has("Progressive Stage (Hard)", 4))),
-	LocationData(125, "Clear any stage while using Sake", "Stage", [], Has("Sake")),
-	LocationData(126, "Reach level 50 in one game", "Stage", [], And(Has("Study Glasses"), Has("EXP Gain Up Progressive Shop Upgrade"))),
-	LocationData(127, "Reach level 100 in one game", "Stage", [], And(Has("Study Glasses"), Has("EXP Gain Up Progressive Shop Upgrade", 5))),
-	LocationData(128, "Defeat at least 5000 targets in a stage", "Stage", [], And(Has("Marketing Up Progressive Shop Upgrade", 5), Has("Halu"))),
-	LocationData(129, "Be defeated while using Halu", "Stage", [], Has("Halu")),
-	LocationData(130, "Eat over 50 hamburgers in one game", "Stage", [], Has("Uber Sheep")),
-	LocationData(131, "Deal over 1000 damage in one attack", "Stage", [], And(Has("ATK Progressive Shop Upgrade", 3), Has("Gorilla's Paw"))),
-	LocationData(132, "Deal over 10000 damage in one attack", "Stage", [], And(Has("ATK Progressive Shop Upgrade", 8), Has("Gorilla's Paw"))),
-	LocationData(133, "Clear a game of Stage Mode without moving at all", "Stage", [], And(Has("Breastplate"), Has("Membership"))),
+	LocationData(124, "Have 1,000,000 coins", "Menu", [], (Has("Progressive Rod", 4) & Has("Progressive Axe", 7) & Has("Progressive Pickaxe", 7)) | And(item_level_requirement("Super Chatto Time!", 1), Has("Money Gain Up Progressive Shop Upgrade", 8), Has("Progressive Stage (Hard)", 4))),
+	LocationData(125, "Clear any stage while using Sake", "Stage", [], item_level_requirement("Sake", 1)),
+	LocationData(126, "Reach level 50 in one game", "Stage", [], And(item_level_requirement("Study Glasses", 1), Has("EXP Gain Up Progressive Shop Upgrade"))),
+	LocationData(127, "Reach level 100 in one game", "Stage", [], And(item_level_requirement("Study Glasses", 1), Has("EXP Gain Up Progressive Shop Upgrade", 5))),
+	LocationData(128, "Defeat at least 5000 targets in a stage", "Stage", [], And(Has("Marketing Up Progressive Shop Upgrade", 5), item_level_requirement("Halu", 1))),
+	LocationData(129, "Be defeated while using Halu", "Stage", [], item_level_requirement("Halu", 1)),
+	LocationData(130, "Eat over 50 hamburgers in one game", "Stage", [], item_level_requirement("Uber Sheep", 1)),
+	LocationData(131, "Deal over 1000 damage in one attack", "Stage", [], And(Has("ATK Progressive Shop Upgrade", 3), item_level_requirement("Gorilla's Paw", 1))),
+	LocationData(132, "Deal over 10000 damage in one attack", "Stage", [], And(Has("ATK Progressive Shop Upgrade", 8), item_level_requirement("Gorilla's Paw", 1))),
+	LocationData(133, "Clear a game of Stage Mode without moving at all", "Stage", [], And(item_level_requirement("Breastplate", 1), item_level_requirement("Membership", 1))),
 	LocationData(134, "Lose after 10 minutes in a game", "Stage", []),
 	LocationData(135, "Clear a game of Stage Mode without using Special after unlocking it", "Stage", [], Has("Special Attack Shop Upgrade")),
-	LocationData(136, "Complete a stage while using Super Chatto Time", "Stage", [], Has("Super Chatto Time!")),
+	LocationData(136, "Complete a stage while using Super Chatto Time", "Stage", [], item_level_requirement("Super Chatto Time!", 1)),
 	LocationData(137, "Pet Bubba as Amelia Watson", "Stage", ["Amelia Watson"], Has("Amelia Watson")),
-	LocationData(138, "Get 4 Collab Weapons in 1 game", "Stage", [], And(Has("EXP Gain Up Progressive Shop Upgrade", 5), Has("Enhancement Rate Up Progressive Shop Upgrade", 5), Has("Blacksmith's Gear"), Has("Credit Card"))),
-	LocationData(139, "Take a total of over 500 damage in one game", "Stage", [], And(Has("Breastplate"), Has("Membership"))),
-	LocationData(140, "Enhance a weapon once", "Stage", [], Has("Credit Card")),
-	LocationData(141, "Defeat a Yagoo", "Stage", [], And(Has("ATK Progressive Shop Upgrade", 8), Has("Gorilla's Paw"), Has("EXP Gain Up Progressive Shop Upgrade", 3), Has("Marketing Up Progressive Shop Upgrade", 3))),
+	LocationData(138, "Get 4 Collab Weapons in 1 game", "Stage", [], And(Has("EXP Gain Up Progressive Shop Upgrade", 5), Has("Enhancement Rate Up Progressive Shop Upgrade", 5), item_level_requirement("Blacksmith's Gear", 1), item_level_requirement("Credit Card", 1))),
+	LocationData(139, "Take a total of over 500 damage in one game", "Stage", [], And(item_level_requirement("Breastplate", 1), item_level_requirement("Membership", 1))),
+	LocationData(140, "Enhance a weapon once", "Stage", [], item_level_requirement("Credit Card", 1)),
+	LocationData(141, "Defeat a Yagoo", "Stage", [], And(Has("ATK Progressive Shop Upgrade", 8), item_level_requirement("Gorilla's Paw", 1), Has("EXP Gain Up Progressive Shop Upgrade", 3), Has("Marketing Up Progressive Shop Upgrade", 3))),
 	LocationData(142, "Defeat a Golden Yagoo", "Stage", [], Has("Haste Up Progressive Shop Upgrade", 4)),
 	LocationData(143, "Defeat a Silver Yagoo", "Stage", [], Has("Haste Up Progressive Shop Upgrade", 2) & Has("Stamps Shop Upgrade")),
-	LocationData(144, "Be defeated by a Yagoo", "Stage", [], And(Has("ATK Progressive Shop Upgrade", 8), Has("Gorilla's Paw"), Has("EXP Gain Up Progressive Shop Upgrade", 3), Has("Marketing Up Progressive Shop Upgrade", 3))),
+	LocationData(144, "Be defeated by a Yagoo", "Stage", [], And(Has("ATK Progressive Shop Upgrade", 8), item_level_requirement("Gorilla's Paw", 1), Has("EXP Gain Up Progressive Shop Upgrade", 3), Has("Marketing Up Progressive Shop Upgrade", 3))),
 	LocationData(145, "Open a Super Box", "Stage", [], stage_rule_requirement(4, True)),
 	LocationData(146, "Drop a super item", "Stage", [], stage_rule_requirement(4, True)),
-	LocationData(147, "Clear a stage in Hardcore Mode", "Stage", [], Has("Body Pillow") & And(Has("ATK Progressive Shop Upgrade", 8), Has("Gorilla's Paw"), Has("EXP Gain Up Progressive Shop Upgrade", 3), Has("Marketing Up Progressive Shop Upgrade", 3))),
-	LocationData(148, "Get a weapon to +10 enhancements", "Stage", [], And(Has("Enhancement Rate Up Progressive Shop Upgrade", 5), Has("Blacksmith's Gear"), Has("Credit Card"))),
+	LocationData(147, "Clear a stage in Hardcore Mode", "Stage", [], item_level_requirement("Body Pillow", 1) & And(Has("ATK Progressive Shop Upgrade", 8), item_level_requirement("Gorilla's Paw", 1), Has("EXP Gain Up Progressive Shop Upgrade", 3), Has("Marketing Up Progressive Shop Upgrade", 3))),
+	LocationData(148, "Get a weapon to +10 enhancements", "Stage", [], And(Has("Enhancement Rate Up Progressive Shop Upgrade", 5), item_level_requirement("Blacksmith's Gear", 1), item_level_requirement("Credit Card", 1))),
 	LocationData(149, "Clear with only your main weapon", "Stage", [], And(Has("ATK Progressive Shop Upgrade", 5), Has("SPD Progressive Shop Upgrade", 5), Has("Haste Up Progressive Shop Upgrade", 3))),
-	LocationData(150, "Fail enhancements 5 times in 1 run", "Stage", [], Has("Blacksmith's Gear") & Has("Credit Card")),
-	LocationData(151, "Fail a +1 > +2 enhancing", "Stage", [], Has("Credit Card")),
-	LocationData(152, "Clear with Halu level 5", "Stage", [], Has("Halu") & And(Has("ATK Progressive Shop Upgrade", 5), Has("Gorilla's Paw"), Has("EXP Gain Up Progressive Shop Upgrade", 2), Has("Marketing Up Progressive Shop Upgrade", 2))),
-	LocationData(153, "Survive to 30 minutes with Halu level 5", "Stage", [], Has("Halu") & And(Has("ATK Progressive Shop Upgrade", 8), Has("Gorilla's Paw"), Has("EXP Gain Up Progressive Shop Upgrade", 3), Has("Marketing Up Progressive Shop Upgrade", 3))),
-	LocationData(154, "Defeat a 10 or 20-minute boss in under 10 seconds", "Stage", [], And(Has("ATK Progressive Shop Upgrade", 8), Has("Gorilla's Paw"), Has("EXP Gain Up Progressive Shop Upgrade", 3), Has("Marketing Up Progressive Shop Upgrade", 3))),
+	LocationData(150, "Fail enhancements 5 times in 1 run", "Stage", [], item_level_requirement("Blacksmith's Gear", 1) & item_level_requirement("Credit Card", 1)),
+	LocationData(151, "Fail a +1 > +2 enhancing", "Stage", [], item_level_requirement("Credit Card", 1)),
+	LocationData(152, "Clear with Halu level 5", "Stage", [], item_level_requirement("Halu", 1) & And(Has("ATK Progressive Shop Upgrade", 5), item_level_requirement("Gorilla's Paw", 1), Has("EXP Gain Up Progressive Shop Upgrade", 2), Has("Marketing Up Progressive Shop Upgrade", 2))),
+	LocationData(153, "Survive to 30 minutes with Halu level 5", "Stage", [], item_level_requirement("Halu", 1) & And(Has("ATK Progressive Shop Upgrade", 8), item_level_requirement("Gorilla's Paw", 1), Has("EXP Gain Up Progressive Shop Upgrade", 3), Has("Marketing Up Progressive Shop Upgrade", 3))),
+	LocationData(154, "Defeat a 10 or 20-minute boss in under 10 seconds", "Stage", [], And(Has("ATK Progressive Shop Upgrade", 8), item_level_requirement("Gorilla's Paw", 1), Has("EXP Gain Up Progressive Shop Upgrade", 3), Has("Marketing Up Progressive Shop Upgrade", 3))),
 	LocationData(155, "Leave a boss alive for 5 minutes or more", "Stage", [], Has("SPD Progressive Shop Upgrade", 5)),
-	LocationData(156, "Level up 5 times in a row in one second", "Stage", [], Has("Study Glasses")),
-	LocationData(157, "Complete the Armory", "Stage", [], HasAll("Wamy Water", "Psycho Axe", "X-Potato", "Bounce Ball", "Sausage", "Glowstick", "Spider Cooking", "Plug Type Asacoco", "BL Book", "Elite Lava Bucket", "Holo Bomb", "Cutting Board", "Fan Beam", "Idol Song", "CEO's Tears", "EN's Curse", "Owl Dagger", "Energy Drink", "Plushie", "Limiter", "Beetle", "Kusogaki Shackles", "Ninja Headband", "Chicken's Feather", "Raven Feather", "Body Pillow", "Full Meal", "Piki Piki Piman", "Nurse's Horn", "Headphones", "Uber Sheep", "Knightly Milk", "Sake", "Face Mask", "Credit Card", "Gorilla's Paw", "Super Chatto Time!", "Halu", "Injection Type Asacoco", "Idol Costume", "GWS Pill", "Just Bandage", "Breastplate", "Study Glasses", "Blacksmith's Gear", "Hope Soda", "Stolen Piggy Bank", "Candy Kingdom Sweets", "Researcher's Coat", "Membership", "Devil Hat", "Focus Shades", "Corporation Pin", "Promise Tiara")),
+	LocationData(156, "Level up 5 times in a row in one second", "Stage", [], item_level_requirement("Study Glasses", 1)),
+	LocationData(157, "Complete the Armory", "Stage", [], item_level_requirement("Wamy Water", 1) & item_level_requirement("Psycho Axe", 1) & item_level_requirement("X-Potato", 1) & item_level_requirement("Bounce Ball", 1) & item_level_requirement("Sausage", 1) & item_level_requirement("Glowstick", 1) & item_level_requirement("Spider Cooking", 1) & item_level_requirement("Plug Type Asacoco", 1) & item_level_requirement("BL Book", 1) & item_level_requirement("Elite Lava Bucket", 1) & item_level_requirement("Holo Bomb", 1) & item_level_requirement("Cutting Board", 1) & item_level_requirement("Fan Beam", 1) & item_level_requirement("Idol Song", 1) & item_level_requirement("CEO's Tears", 1) & item_level_requirement("EN's Curse", 1) & item_level_requirement("Owl Dagger", 1) & item_level_requirement("Energy Drink", 1) & item_level_requirement("Plushie", 1) & item_level_requirement("Limiter", 1) & item_level_requirement("Beetle", 1) & item_level_requirement("Kusogaki Shackles", 1) & item_level_requirement("Ninja Headband", 1) & item_level_requirement("Chicken's Feather", 1) & item_level_requirement("Raven Feather", 1) & item_level_requirement("Body Pillow", 1) & item_level_requirement("Full Meal", 1) & item_level_requirement("Piki Piki Piman", 1) & item_level_requirement("Nurse's Horn", 1) & item_level_requirement("Headphones", 1) & item_level_requirement("Uber Sheep", 1) & item_level_requirement("Knightly Milk", 1) & item_level_requirement("Sake", 1) & item_level_requirement("Face Mask", 1) & item_level_requirement("Credit Card", 1) & item_level_requirement("Gorilla's Paw", 1) & item_level_requirement("Super Chatto Time!", 1) & item_level_requirement("Halu", 1) & item_level_requirement("Injection Type Asacoco", 1) & item_level_requirement("Idol Costume", 1) & item_level_requirement("GWS Pill", 1) & item_level_requirement("Just Bandage", 1) & item_level_requirement("Breastplate", 1) & item_level_requirement("Study Glasses", 1) & item_level_requirement("Blacksmith's Gear", 1) & item_level_requirement("Hope Soda", 1) & item_level_requirement("Stolen Piggy Bank", 1) & item_level_requirement("Candy Kingdom Sweets", 1) & item_level_requirement("Researcher's Coat", 1) & item_level_requirement("Membership", 1) & item_level_requirement("Devil Hat", 1) & item_level_requirement("Focus Shades", 1) & item_level_requirement("Corporation Pin", 1) & item_level_requirement("Promise Tiara", 1)),
 	LocationData(158, "Watch the credits to the end", "Menu", []),
-	LocationData(159, "Get 100% crit chance in a single run", "Stage", [], And(Has("Study Glasses"), Has("Crit Progressive Shop Upgrade", 3))),
+	LocationData(159, "Get 100% crit chance in a single run", "Stage", [], And(item_level_requirement("Study Glasses", 1), Has("Crit Progressive Shop Upgrade", 3))),
 	LocationData(160, "Achieve 1m+ score in a single run", "Stage", [], And(Has("ATK Progressive Shop Upgrade", 5), Has("SPD Progressive Shop Upgrade", 5), Has("Haste Up Progressive Shop Upgrade", 3))),
 	LocationData(161, "Watch the TV for 10 seconds", "Stage 2", []),
 	LocationData(162, "Don't take any damage for 5 minutes", "Stage", [], Has("SPD Progressive Shop Upgrade", 5)),
@@ -213,15 +219,15 @@ location_data = [
 	LocationData(176, "Collect 100,000 HoloCoins from workers at once", "HoloHouse", [], (Has("Standard Soil") | Has("Expedited Soil") | Has("Enhanced Soil")) & Has("Progressive Rod") & Has("Wheat Seed") & Has("Tomato Seed") & Has("Potato Seed")),
 	LocationData(177, "Huh?", "HoloHouse", []),
 	LocationData(178, "Clear a stage with no items", "Stage", [], And(Has("ATK Progressive Shop Upgrade", 5), Has("SPD Progressive Shop Upgrade", 5), Has("Haste Up Progressive Shop Upgrade", 5))),
-	LocationData(179, "Use the Golden Hammer", "Stage", [], (Has("Fan Beam") & Has("Plug Type Asacoco") & Has("Gorilla's Paw")) | (Has("Glowstick") & Has("Idol Song") & Has("Idol Costume")) | (Has("Elite Lava Bucket") & Has("Spider Cooking") & Has("Uber Sheep")) | (Has("Glowstick") & Has("Wamy Water") & Has("Sake")) | (Has("BL Book") & Has("Psycho Axe") & Has("Hope Soda"))),
+	LocationData(179, "Use the Golden Hammer", "Stage", [], (item_level_requirement("Fan Beam", 7) & item_level_requirement("Plug Type Asacoco", 7) & item_level_requirement("Gorilla's Paw", 3)) | (item_level_requirement("Glowstick", 7) & item_level_requirement("Idol Song", 7) & item_level_requirement("Idol Costume", 5)) | (item_level_requirement("Elite Lava Bucket", 7) & item_level_requirement("Spider Cooking", 7) & item_level_requirement("Uber Sheep", 5)) | (item_level_requirement("Glowstick", 7) & item_level_requirement("Wamy Water", 7) & item_level_requirement("Sake", 3)) | (item_level_requirement("BL Book", 7) & item_level_requirement("Psycho Axe", 7) & item_level_requirement("Hope Soda", 5))),
 	LocationData(180, "Clear stage mode without having any Character Skills (Fandom off)", "Stage", [], And(Has("ATK Progressive Shop Upgrade", 3), Has("SPD Progressive Shop Upgrade", 3), Has("Haste Up Progressive Shop Upgrade", 2))),
-	LocationData(181, "Choose the Haste Stat Up option 10 times when leveling up", "Stage", [], Has("Study Glasses") & Has("Blacksmith's Gear") & Has("Credit Card")),
+	LocationData(181, "Choose the Haste Stat Up option 10 times when leveling up", "Stage", [], item_level_requirement("Study Glasses", 1) & item_level_requirement("Blacksmith's Gear", 1) & item_level_requirement("Credit Card", 1)),
 	LocationData(182, "Wait out the entire 20 seconds on Iofi's special without drawing anything", "Stage", ["Airani Iofifteen"], Has("Airani Iofifteen") & Has("Special Attack Shop Upgrade")),
 	LocationData(183, "Clear a stage only choosing the first option when leveling up without rerolls", "Stage", [], And(Has("ATK Progressive Shop Upgrade", 5), Has("SPD Progressive Shop Upgrade", 5), Has("Haste Up Progressive Shop Upgrade", 5))),
 	LocationData(184, "Clear a Hard Stage without taking any damage from projectiles", "Stage", [], stage_rule_requirement(1, True)),
 	LocationData(185, "Clear a stage with Main Weapon at level 1 only", "Stage", [], And(Has("ATK Progressive Shop Upgrade", 5), Has("SPD Progressive Shop Upgrade", 5), Has("Haste Up Progressive Shop Upgrade", 3))),
 	LocationData(186, "Clear a (Hard) stage without taking any Healing Items", "Stage", [], stage_rule_requirement(1, True)),
-	LocationData(187, "Have over 500 HP in 1 run", "Stage", [], And(Has("Max HP Progressive Shop Upgrade", 10), Has("Study Glasses"))),
+	LocationData(187, "Have over 500 HP in 1 run", "Stage", [], And(Has("Max HP Progressive Shop Upgrade", 10), item_level_requirement("Study Glasses", 1))),
 	LocationData(188, "Enter the Usada Casino", "HoloHouse", []),
 	LocationData(189, "Win a Worker Race", "HoloHouse", []),
 	LocationData(190, "Win a Worker Fight", "HoloHouse", []),
@@ -232,151 +238,151 @@ location_data = [
 	LocationData(195, "Get no questions wrong in Stage 4 (Hard)", "Stage 4 (Hard)", [], stage_rule_requirement(4, True)),
 	LocationData(196, "Win a Jackpot in slots", "HoloHouse", []),
 	LocationData(197, "Sell 10 Stamps in 1 run", "Stage", [], Has("Stamps Shop Upgrade")),
-	LocationData(198, "Reach 500% Pick Up Range", "Stage", [], Has("Pick Up Range Progressive Shop Upgrade", 5) & Has("Limiter")),
-	LocationData(199, "Clear a Stage Mode run after dying 3 times with Chickens Feather", "Stage", [], Has("Chicken's Feather")),
+	LocationData(198, "Reach 500% Pick Up Range", "Stage", [], Has("Pick Up Range Progressive Shop Upgrade", 5) & item_level_requirement("Limiter", 3)),
+	LocationData(199, "Clear a Stage Mode run after dying 3 times with Chickens Feather", "Stage", [], item_level_requirement("Chicken's Feather", 3)),
 	LocationData(200, "Clear the Tower of Suffering", "Grindy HoloHouse", [], Has("HoloHouse")),
 	LocationData(201, "Complete all achievements. Then go outside", "Grindy Stage", ["All"], Has("Progressive Stage", 4) & Has("Progressive Stage (Hard)", 4)),
 	LocationData(202, "Special Attack Shop Upgrade", "Shop", []),
 	LocationData(203, "Growth Shop Upgrade 1", "Shop", []),
-	LocationData(204, "Growth Shop Upgrade 2", "Shop", [], (Has("Progressive Rod", 3) & Has("Progressive Axe", 4) & Has("Progressive Pickaxe", 4)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 3)) & Has("Money Gain Up Progressive Shop Upgrade", 5) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(205, "Growth Shop Upgrade 3", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
+	LocationData(204, "Growth Shop Upgrade 2", "Shop", [], (Has("Progressive Rod", 3) & Has("Progressive Axe", 4) & Has("Progressive Pickaxe", 4)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 3)) & Has("Money Gain Up Progressive Shop Upgrade", 5) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(205, "Growth Shop Upgrade 3", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
 	LocationData(206, "Reroll Shop Upgrade 1", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 1) & Has("Progressive Pickaxe", 1)) | (Has("Progressive Stage", 2) & Has("Money Gain Up Progressive Shop Upgrade", 1) & Has("Stamps Shop Upgrade"))),
-	LocationData(207, "Reroll Shop Upgrade 2", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 2) & Has("Progressive Pickaxe", 2)) | (Has("Progressive Stage", 3) & Has("Money Gain Up Progressive Shop Upgrade", 2) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(208, "Reroll Shop Upgrade 3", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 3) & Has("Progressive Pickaxe", 3)) | ((Has("Progressive Stage", 4) | Has("Progressive Stage (Hard)", 1)) & Has("Money Gain Up Progressive Shop Upgrade", 3) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(209, "Reroll Shop Upgrade 4", "Shop", [], (Has("Progressive Rod", 3) & Has("Progressive Axe", 4) & Has("Progressive Pickaxe", 4)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 3)) & Has("Money Gain Up Progressive Shop Upgrade", 5) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(210, "Reroll Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 3) & Has("Progressive Axe", 5) & Has("Progressive Pickaxe", 5)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 6) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(211, "Reroll Shop Upgrade 6", "Shop", [], (Has("Progressive Rod", 4) & Has("Progressive Axe", 6) & Has("Progressive Pickaxe", 6)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 8) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(212, "Reroll Shop Upgrade 7", "Shop", [], (Has("Progressive Rod", 4) & Has("Progressive Axe", 7) & Has("Progressive Pickaxe", 7)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 9) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(213, "Reroll Shop Upgrade 8", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(214, "Reroll Shop Upgrade 9", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(215, "Reroll Shop Upgrade 10", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
+	LocationData(207, "Reroll Shop Upgrade 2", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 2) & Has("Progressive Pickaxe", 2)) | (Has("Progressive Stage", 3) & Has("Money Gain Up Progressive Shop Upgrade", 2) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(208, "Reroll Shop Upgrade 3", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 3) & Has("Progressive Pickaxe", 3)) | ((Has("Progressive Stage", 4) | Has("Progressive Stage (Hard)", 1)) & Has("Money Gain Up Progressive Shop Upgrade", 3) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(209, "Reroll Shop Upgrade 4", "Shop", [], (Has("Progressive Rod", 3) & Has("Progressive Axe", 4) & Has("Progressive Pickaxe", 4)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 3)) & Has("Money Gain Up Progressive Shop Upgrade", 5) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(210, "Reroll Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 3) & Has("Progressive Axe", 5) & Has("Progressive Pickaxe", 5)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 6) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(211, "Reroll Shop Upgrade 6", "Shop", [], (Has("Progressive Rod", 4) & Has("Progressive Axe", 6) & Has("Progressive Pickaxe", 6)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 8) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(212, "Reroll Shop Upgrade 7", "Shop", [], (Has("Progressive Rod", 4) & Has("Progressive Axe", 7) & Has("Progressive Pickaxe", 7)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 9) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(213, "Reroll Shop Upgrade 8", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(214, "Reroll Shop Upgrade 9", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(215, "Reroll Shop Upgrade 10", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
 	LocationData(216, "Eliminate Shop Upgrade 1", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 1) & Has("Progressive Pickaxe", 1)) | (Has("Progressive Stage", 2) & Has("Money Gain Up Progressive Shop Upgrade", 1) & Has("Stamps Shop Upgrade"))),
-	LocationData(217, "Eliminate Shop Upgrade 2", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 2) & Has("Progressive Pickaxe", 2)) | (Has("Progressive Stage", 3) & Has("Money Gain Up Progressive Shop Upgrade", 2) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(218, "Eliminate Shop Upgrade 3", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 3) & Has("Progressive Pickaxe", 3)) | ((Has("Progressive Stage", 4) | Has("Progressive Stage (Hard)", 1)) & Has("Money Gain Up Progressive Shop Upgrade", 3) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(219, "Eliminate Shop Upgrade 4", "Shop", [], (Has("Progressive Rod", 3) & Has("Progressive Axe", 4) & Has("Progressive Pickaxe", 4)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 3)) & Has("Money Gain Up Progressive Shop Upgrade", 5) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(220, "Eliminate Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 3) & Has("Progressive Axe", 5) & Has("Progressive Pickaxe", 5)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 6) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(221, "Eliminate Shop Upgrade 6", "Shop", [], (Has("Progressive Rod", 4) & Has("Progressive Axe", 6) & Has("Progressive Pickaxe", 6)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 8) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(222, "Eliminate Shop Upgrade 7", "Shop", [], (Has("Progressive Rod", 4) & Has("Progressive Axe", 7) & Has("Progressive Pickaxe", 7)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 9) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(223, "Eliminate Shop Upgrade 8", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(224, "Eliminate Shop Upgrade 9", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(225, "Eliminate Shop Upgrade 10", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(226, "Hold Shop Upgrade 1", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 2) & Has("Progressive Pickaxe", 2)) | (Has("Progressive Stage", 3) & Has("Money Gain Up Progressive Shop Upgrade", 2) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(227, "Hold Shop Upgrade 2", "Shop", [], (Has("Progressive Rod", 3) & Has("Progressive Axe", 4) & Has("Progressive Pickaxe", 4)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 3)) & Has("Money Gain Up Progressive Shop Upgrade", 5) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(228, "Hold Shop Upgrade 3", "Shop", [], (Has("Progressive Rod", 4) & Has("Progressive Axe", 6) & Has("Progressive Pickaxe", 6)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 8) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(229, "Hold Shop Upgrade 4", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(230, "Hold Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(231, "Customize Shop Upgrade", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
+	LocationData(217, "Eliminate Shop Upgrade 2", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 2) & Has("Progressive Pickaxe", 2)) | (Has("Progressive Stage", 3) & Has("Money Gain Up Progressive Shop Upgrade", 2) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(218, "Eliminate Shop Upgrade 3", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 3) & Has("Progressive Pickaxe", 3)) | ((Has("Progressive Stage", 4) | Has("Progressive Stage (Hard)", 1)) & Has("Money Gain Up Progressive Shop Upgrade", 3) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(219, "Eliminate Shop Upgrade 4", "Shop", [], (Has("Progressive Rod", 3) & Has("Progressive Axe", 4) & Has("Progressive Pickaxe", 4)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 3)) & Has("Money Gain Up Progressive Shop Upgrade", 5) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(220, "Eliminate Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 3) & Has("Progressive Axe", 5) & Has("Progressive Pickaxe", 5)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 6) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(221, "Eliminate Shop Upgrade 6", "Shop", [], (Has("Progressive Rod", 4) & Has("Progressive Axe", 6) & Has("Progressive Pickaxe", 6)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 8) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(222, "Eliminate Shop Upgrade 7", "Shop", [], (Has("Progressive Rod", 4) & Has("Progressive Axe", 7) & Has("Progressive Pickaxe", 7)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 9) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(223, "Eliminate Shop Upgrade 8", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(224, "Eliminate Shop Upgrade 9", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(225, "Eliminate Shop Upgrade 10", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(226, "Hold Shop Upgrade 1", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 2) & Has("Progressive Pickaxe", 2)) | (Has("Progressive Stage", 3) & Has("Money Gain Up Progressive Shop Upgrade", 2) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(227, "Hold Shop Upgrade 2", "Shop", [], (Has("Progressive Rod", 3) & Has("Progressive Axe", 4) & Has("Progressive Pickaxe", 4)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 3)) & Has("Money Gain Up Progressive Shop Upgrade", 5) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(228, "Hold Shop Upgrade 3", "Shop", [], (Has("Progressive Rod", 4) & Has("Progressive Axe", 6) & Has("Progressive Pickaxe", 6)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 8) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(229, "Hold Shop Upgrade 4", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(230, "Hold Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(231, "Customize Shop Upgrade", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
 	LocationData(232, "Supports Shop Upgrade", "Shop", [], Has("Progressive Rod") | Has("Stamps Shop Upgrade")),
-	LocationData(233, "Material Find Shop Upgrade", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
+	LocationData(233, "Material Find Shop Upgrade", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
 	LocationData(234, "Stamps Shop Upgrade", "Shop", []),
 	LocationData(235, "Enchantments Shop Upgrade", "Shop", [], Has("Progressive Rod") | Has("Stamps Shop Upgrade")),
 	LocationData(236, "Fandom Shop Upgrade", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 1) & Has("Progressive Pickaxe", 1)) | (Has("Progressive Stage", 2) & Has("Money Gain Up Progressive Shop Upgrade", 1) & Has("Stamps Shop Upgrade"))),
-	LocationData(237, "Fan Letters Shop Upgrade", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
+	LocationData(237, "Fan Letters Shop Upgrade", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
 	LocationData(238, "Max HP Shop Upgrade 1", "Shop", []),
 	LocationData(239, "Max HP Shop Upgrade 2", "Shop", []),
 	LocationData(240, "Max HP Shop Upgrade 3", "Shop", [], Has("Progressive Rod") | Has("Stamps Shop Upgrade")),
 	LocationData(241, "Max HP Shop Upgrade 4", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 1) & Has("Progressive Pickaxe", 1)) | (Has("Progressive Stage", 2) & Has("Money Gain Up Progressive Shop Upgrade", 1) & Has("Stamps Shop Upgrade"))),
-	LocationData(242, "Max HP Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 3) & Has("Progressive Pickaxe", 3)) | ((Has("Progressive Stage", 4) | Has("Progressive Stage (Hard)", 1)) & Has("Money Gain Up Progressive Shop Upgrade", 3) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(243, "Max HP Shop Upgrade 6", "Shop", [], (Has("Progressive Rod", 3) & Has("Progressive Axe", 5) & Has("Progressive Pickaxe", 5)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 6) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(244, "Max HP Shop Upgrade 7", "Shop", [], (Has("Progressive Rod", 4) & Has("Progressive Axe", 7) & Has("Progressive Pickaxe", 7)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 9) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(245, "Max HP Shop Upgrade 8", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(246, "Max HP Shop Upgrade 9", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(247, "Max HP Shop Upgrade 10", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
+	LocationData(242, "Max HP Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 3) & Has("Progressive Pickaxe", 3)) | ((Has("Progressive Stage", 4) | Has("Progressive Stage (Hard)", 1)) & Has("Money Gain Up Progressive Shop Upgrade", 3) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(243, "Max HP Shop Upgrade 6", "Shop", [], (Has("Progressive Rod", 3) & Has("Progressive Axe", 5) & Has("Progressive Pickaxe", 5)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 6) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(244, "Max HP Shop Upgrade 7", "Shop", [], (Has("Progressive Rod", 4) & Has("Progressive Axe", 7) & Has("Progressive Pickaxe", 7)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 9) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(245, "Max HP Shop Upgrade 8", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(246, "Max HP Shop Upgrade 9", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(247, "Max HP Shop Upgrade 10", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
 	LocationData(248, "ATK Up Shop Upgrade 1", "Shop", []),
 	LocationData(249, "ATK Up Shop Upgrade 2", "Shop", []),
 	LocationData(250, "ATK Up Shop Upgrade 3", "Shop", [], Has("Progressive Rod") | Has("Stamps Shop Upgrade")),
 	LocationData(251, "ATK Up Shop Upgrade 4", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 2) & Has("Progressive Pickaxe", 2)) | (Has("Progressive Stage", 3) & Has("Money Gain Up Progressive Shop Upgrade", 2) & Has("Stamps Shop Upgrade"))),
-	LocationData(252, "ATK Up Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 4) & Has("Progressive Pickaxe", 4)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 2)) & Has("Money Gain Up Progressive Shop Upgrade", 4) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(253, "ATK Up Shop Upgrade 6", "Shop", [], (Has("Progressive Rod", 4) & Has("Progressive Axe", 7) & Has("Progressive Pickaxe", 7)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 9) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(254, "ATK Up Shop Upgrade 7", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(255, "ATK Up Shop Upgrade 8", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(256, "ATK Up Shop Upgrade 9", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(257, "ATK Up Shop Upgrade 10", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
+	LocationData(252, "ATK Up Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 4) & Has("Progressive Pickaxe", 4)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 2)) & Has("Money Gain Up Progressive Shop Upgrade", 4) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(253, "ATK Up Shop Upgrade 6", "Shop", [], (Has("Progressive Rod", 4) & Has("Progressive Axe", 7) & Has("Progressive Pickaxe", 7)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 9) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(254, "ATK Up Shop Upgrade 7", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(255, "ATK Up Shop Upgrade 8", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(256, "ATK Up Shop Upgrade 9", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(257, "ATK Up Shop Upgrade 10", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
 	LocationData(258, "SPD Up Shop Upgrade 1", "Shop", []),
 	LocationData(259, "SPD Up Shop Upgrade 2", "Shop", []),
 	LocationData(260, "SPD Up Shop Upgrade 3", "Shop", [], Has("Progressive Rod") | Has("Stamps Shop Upgrade")),
 	LocationData(261, "SPD Up Shop Upgrade 4", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 1) & Has("Progressive Pickaxe", 1)) | (Has("Progressive Stage", 2) & Has("Money Gain Up Progressive Shop Upgrade", 1) & Has("Stamps Shop Upgrade"))),
-	LocationData(262, "SPD Up Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 3) & Has("Progressive Pickaxe", 3)) | ((Has("Progressive Stage", 4) | Has("Progressive Stage (Hard)", 1)) & Has("Money Gain Up Progressive Shop Upgrade", 3) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(263, "SPD Up Shop Upgrade 6", "Shop", [], (Has("Progressive Rod", 3) & Has("Progressive Axe", 5) & Has("Progressive Pickaxe", 5)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 6) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(264, "SPD Up Shop Upgrade 7", "Shop", [], (Has("Progressive Rod", 4) & Has("Progressive Axe", 7) & Has("Progressive Pickaxe", 7)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 9) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(265, "SPD Up Shop Upgrade 8", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(266, "SPD Up Shop Upgrade 9", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(267, "SPD Up Shop Upgrade 10", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
+	LocationData(262, "SPD Up Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 3) & Has("Progressive Pickaxe", 3)) | ((Has("Progressive Stage", 4) | Has("Progressive Stage (Hard)", 1)) & Has("Money Gain Up Progressive Shop Upgrade", 3) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(263, "SPD Up Shop Upgrade 6", "Shop", [], (Has("Progressive Rod", 3) & Has("Progressive Axe", 5) & Has("Progressive Pickaxe", 5)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 6) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(264, "SPD Up Shop Upgrade 7", "Shop", [], (Has("Progressive Rod", 4) & Has("Progressive Axe", 7) & Has("Progressive Pickaxe", 7)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 9) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(265, "SPD Up Shop Upgrade 8", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(266, "SPD Up Shop Upgrade 9", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(267, "SPD Up Shop Upgrade 10", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
 	LocationData(268, "Crit Up Shop Upgrade 1", "Shop", []),
 	LocationData(269, "Crit Up Shop Upgrade 2", "Shop", []),
 	LocationData(270, "Crit Up Shop Upgrade 3", "Shop", [], Has("Progressive Rod") | Has("Stamps Shop Upgrade")),
 	LocationData(271, "Crit Up Shop Upgrade 4", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 2) & Has("Progressive Pickaxe", 2)) | (Has("Progressive Stage", 3) & Has("Money Gain Up Progressive Shop Upgrade", 2) & Has("Stamps Shop Upgrade"))),
-	LocationData(272, "Crit Up Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 4) & Has("Progressive Pickaxe", 4)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 2)) & Has("Money Gain Up Progressive Shop Upgrade", 4) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
+	LocationData(272, "Crit Up Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 4) & Has("Progressive Pickaxe", 4)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 2)) & Has("Money Gain Up Progressive Shop Upgrade", 4) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
 	LocationData(273, "Pick Up Range Shop Upgrade 1", "Shop", []),
 	LocationData(274, "Pick Up Range Shop Upgrade 2", "Shop", []),
 	LocationData(275, "Pick Up Range Shop Upgrade 3", "Shop", [], Has("Progressive Rod") | Has("Stamps Shop Upgrade")),
 	LocationData(276, "Pick Up Range Shop Upgrade 4", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 1) & Has("Progressive Pickaxe", 1)) | (Has("Progressive Stage", 2) & Has("Money Gain Up Progressive Shop Upgrade", 1) & Has("Stamps Shop Upgrade"))),
-	LocationData(277, "Pick Up Range Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 3) & Has("Progressive Pickaxe", 3)) | ((Has("Progressive Stage", 4) | Has("Progressive Stage (Hard)", 1)) & Has("Money Gain Up Progressive Shop Upgrade", 3) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(278, "Pick Up Range Shop Upgrade 6", "Shop", [], (Has("Progressive Rod", 3) & Has("Progressive Axe", 5) & Has("Progressive Pickaxe", 5)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 6) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(279, "Pick Up Range Shop Upgrade 7", "Shop", [], (Has("Progressive Rod", 4) & Has("Progressive Axe", 7) & Has("Progressive Pickaxe", 7)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 9) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(280, "Pick Up Range Shop Upgrade 8", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(281, "Pick Up Range Shop Upgrade 9", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(282, "Pick Up Range Shop Upgrade 10", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
+	LocationData(277, "Pick Up Range Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 3) & Has("Progressive Pickaxe", 3)) | ((Has("Progressive Stage", 4) | Has("Progressive Stage (Hard)", 1)) & Has("Money Gain Up Progressive Shop Upgrade", 3) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(278, "Pick Up Range Shop Upgrade 6", "Shop", [], (Has("Progressive Rod", 3) & Has("Progressive Axe", 5) & Has("Progressive Pickaxe", 5)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 6) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(279, "Pick Up Range Shop Upgrade 7", "Shop", [], (Has("Progressive Rod", 4) & Has("Progressive Axe", 7) & Has("Progressive Pickaxe", 7)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 9) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(280, "Pick Up Range Shop Upgrade 8", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(281, "Pick Up Range Shop Upgrade 9", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(282, "Pick Up Range Shop Upgrade 10", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
 	LocationData(283, "Haste Shop Upgrade 1", "Shop", []),
 	LocationData(284, "Haste Shop Upgrade 2", "Shop", [], Has("Progressive Rod") | Has("Stamps Shop Upgrade")),
 	LocationData(285, "Haste Shop Upgrade 3", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 1) & Has("Progressive Pickaxe", 1)) | (Has("Progressive Stage", 2) & Has("Money Gain Up Progressive Shop Upgrade", 1) & Has("Stamps Shop Upgrade"))),
-	LocationData(286, "Haste Shop Upgrade 4", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 2) & Has("Progressive Pickaxe", 2)) | (Has("Progressive Stage", 3) & Has("Money Gain Up Progressive Shop Upgrade", 2) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(287, "Haste Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 3) & Has("Progressive Axe", 5) & Has("Progressive Pickaxe", 5)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 6) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
+	LocationData(286, "Haste Shop Upgrade 4", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 2) & Has("Progressive Pickaxe", 2)) | (Has("Progressive Stage", 3) & Has("Money Gain Up Progressive Shop Upgrade", 2) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(287, "Haste Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 3) & Has("Progressive Axe", 5) & Has("Progressive Pickaxe", 5)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 6) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
 	LocationData(288, "Regeneration Shop Upgrade 1", "Shop", []),
 	LocationData(289, "Regeneration Shop Upgrade 2", "Shop", []),
 	LocationData(290, "Regeneration Shop Upgrade 3", "Shop", [], Has("Progressive Rod") | Has("Stamps Shop Upgrade")),
 	LocationData(291, "Regeneration Shop Upgrade 4", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 1) & Has("Progressive Pickaxe", 1)) | (Has("Progressive Stage", 2) & Has("Money Gain Up Progressive Shop Upgrade", 1) & Has("Stamps Shop Upgrade"))),
-	LocationData(292, "Regeneration Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 3) & Has("Progressive Pickaxe", 3)) | ((Has("Progressive Stage", 4) | Has("Progressive Stage (Hard)", 1)) & Has("Money Gain Up Progressive Shop Upgrade", 3) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
+	LocationData(292, "Regeneration Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 3) & Has("Progressive Pickaxe", 3)) | ((Has("Progressive Stage", 4) | Has("Progressive Stage (Hard)", 1)) & Has("Money Gain Up Progressive Shop Upgrade", 3) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
 	LocationData(293, "Defense Up Shop Upgrade 1", "Shop", []),
 	LocationData(294, "Defense Up Shop Upgrade 2", "Shop", [], Has("Progressive Rod") | Has("Stamps Shop Upgrade")),
 	LocationData(295, "Defense Up Shop Upgrade 3", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 1) & Has("Progressive Pickaxe", 1)) | (Has("Progressive Stage", 2) & Has("Money Gain Up Progressive Shop Upgrade", 1) & Has("Stamps Shop Upgrade"))),
-	LocationData(296, "Defense Up Shop Upgrade 4", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 3) & Has("Progressive Pickaxe", 3)) | ((Has("Progressive Stage", 4) | Has("Progressive Stage (Hard)", 1)) & Has("Money Gain Up Progressive Shop Upgrade", 3) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(297, "Defense Up Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 4) & Has("Progressive Axe", 5) & Has("Progressive Pickaxe", 5)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 7) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
+	LocationData(296, "Defense Up Shop Upgrade 4", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 3) & Has("Progressive Pickaxe", 3)) | ((Has("Progressive Stage", 4) | Has("Progressive Stage (Hard)", 1)) & Has("Money Gain Up Progressive Shop Upgrade", 3) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(297, "Defense Up Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 4) & Has("Progressive Axe", 5) & Has("Progressive Pickaxe", 5)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 7) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
 	LocationData(298, "Special Cooldown Reduction Shop Upgrade 1", "Shop", []),
 	LocationData(299, "Special Cooldown Reduction Shop Upgrade 2", "Shop", [], Has("Progressive Rod") | Has("Stamps Shop Upgrade")),
 	LocationData(300, "Special Cooldown Reduction Shop Upgrade 3", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 1) & Has("Progressive Pickaxe", 1)) | (Has("Progressive Stage", 2) & Has("Money Gain Up Progressive Shop Upgrade", 1) & Has("Stamps Shop Upgrade"))),
-	LocationData(301, "Special Cooldown Reduction Shop Upgrade 4", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 3) & Has("Progressive Pickaxe", 3)) | ((Has("Progressive Stage", 4) | Has("Progressive Stage (Hard)", 1)) & Has("Money Gain Up Progressive Shop Upgrade", 3) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(302, "Special Cooldown Reduction Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 4) & Has("Progressive Axe", 5) & Has("Progressive Pickaxe", 5)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 7) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
+	LocationData(301, "Special Cooldown Reduction Shop Upgrade 4", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 3) & Has("Progressive Pickaxe", 3)) | ((Has("Progressive Stage", 4) | Has("Progressive Stage (Hard)", 1)) & Has("Money Gain Up Progressive Shop Upgrade", 3) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(302, "Special Cooldown Reduction Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 4) & Has("Progressive Axe", 5) & Has("Progressive Pickaxe", 5)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 7) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
 	LocationData(303, "Skill Up Shop Upgrade 1", "Shop", []),
 	LocationData(304, "Skill Up Shop Upgrade 2", "Shop", [], Has("Progressive Rod") | Has("Stamps Shop Upgrade")),
 	LocationData(305, "Skill Up Shop Upgrade 3", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 1) & Has("Progressive Pickaxe", 1)) | (Has("Progressive Stage", 2) & Has("Money Gain Up Progressive Shop Upgrade", 1) & Has("Stamps Shop Upgrade"))),
-	LocationData(306, "Skill Up Shop Upgrade 4", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 3) & Has("Progressive Pickaxe", 3)) | ((Has("Progressive Stage", 4) | Has("Progressive Stage (Hard)", 1)) & Has("Money Gain Up Progressive Shop Upgrade", 3) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(307, "Skill Up Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 4) & Has("Progressive Axe", 5) & Has("Progressive Pickaxe", 5)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 7) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(308, "Skill Up Shop Upgrade 6", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(309, "Skill Up Shop Upgrade 7", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(310, "Skill Up Shop Upgrade 8", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(311, "Skill Up Shop Upgrade 9", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(312, "Skill Up Shop Upgrade 10", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
+	LocationData(306, "Skill Up Shop Upgrade 4", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 3) & Has("Progressive Pickaxe", 3)) | ((Has("Progressive Stage", 4) | Has("Progressive Stage (Hard)", 1)) & Has("Money Gain Up Progressive Shop Upgrade", 3) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(307, "Skill Up Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 4) & Has("Progressive Axe", 5) & Has("Progressive Pickaxe", 5)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 7) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(308, "Skill Up Shop Upgrade 6", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(309, "Skill Up Shop Upgrade 7", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(310, "Skill Up Shop Upgrade 8", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(311, "Skill Up Shop Upgrade 9", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(312, "Skill Up Shop Upgrade 10", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
 	LocationData(313, "EXP Gain Up Shop Upgrade 1", "Shop", []),
 	LocationData(314, "EXP Gain Up Shop Upgrade 2", "Shop", []),
 	LocationData(315, "EXP Gain Up Shop Upgrade 3", "Shop", [], Has("Progressive Rod") | Has("Stamps Shop Upgrade")),
 	LocationData(316, "EXP Gain Up Shop Upgrade 4", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 2) & Has("Progressive Pickaxe", 2)) | (Has("Progressive Stage", 3) & Has("Money Gain Up Progressive Shop Upgrade", 2) & Has("Stamps Shop Upgrade"))),
-	LocationData(317, "EXP Gain Up Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 4) & Has("Progressive Pickaxe", 4)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 2)) & Has("Money Gain Up Progressive Shop Upgrade", 4) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
+	LocationData(317, "EXP Gain Up Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 4) & Has("Progressive Pickaxe", 4)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 2)) & Has("Money Gain Up Progressive Shop Upgrade", 4) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
 	LocationData(318, "Food Drop Up Shop Upgrade 1", "Shop", []),
 	LocationData(319, "Food Drop Up Shop Upgrade 2", "Shop", []),
 	LocationData(320, "Food Drop Up Shop Upgrade 3", "Shop", []),
 	LocationData(321, "Food Drop Up Shop Upgrade 4", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 1) & Has("Progressive Pickaxe", 1)) | (Has("Progressive Stage", 2) & Has("Money Gain Up Progressive Shop Upgrade", 1) & Has("Stamps Shop Upgrade"))),
-	LocationData(322, "Food Drop Up Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 4) & Has("Progressive Pickaxe", 4)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 2)) & Has("Money Gain Up Progressive Shop Upgrade", 4) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
+	LocationData(322, "Food Drop Up Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 4) & Has("Progressive Pickaxe", 4)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 2)) & Has("Money Gain Up Progressive Shop Upgrade", 4) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
 	LocationData(323, "Money Gain Up Shop Upgrade 1", "Shop", []),
 	LocationData(324, "Money Gain Up Shop Upgrade 2", "Shop", [], Has("Progressive Rod") | Has("Stamps Shop Upgrade")),
 	LocationData(325, "Money Gain Up Shop Upgrade 3", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 1) & Has("Progressive Pickaxe", 1)) | (Has("Progressive Stage", 2) & Has("Money Gain Up Progressive Shop Upgrade", 1) & Has("Stamps Shop Upgrade"))),
-	LocationData(326, "Money Gain Up Shop Upgrade 4", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 2) & Has("Progressive Pickaxe", 2)) | (Has("Progressive Stage", 3) & Has("Money Gain Up Progressive Shop Upgrade", 2) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(327, "Money Gain Up Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 3) & Has("Progressive Axe", 5) & Has("Progressive Pickaxe", 5)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 6) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(328, "Money Gain Up Shop Upgrade 6", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(329, "Money Gain Up Shop Upgrade 7", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(330, "Money Gain Up Shop Upgrade 8", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(331, "Money Gain Up Shop Upgrade 9", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(332, "Money Gain Up Shop Upgrade 10", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
+	LocationData(326, "Money Gain Up Shop Upgrade 4", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 2) & Has("Progressive Pickaxe", 2)) | (Has("Progressive Stage", 3) & Has("Money Gain Up Progressive Shop Upgrade", 2) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(327, "Money Gain Up Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 3) & Has("Progressive Axe", 5) & Has("Progressive Pickaxe", 5)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 6) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(328, "Money Gain Up Shop Upgrade 6", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(329, "Money Gain Up Shop Upgrade 7", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(330, "Money Gain Up Shop Upgrade 8", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(331, "Money Gain Up Shop Upgrade 9", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(332, "Money Gain Up Shop Upgrade 10", "Shop", [], (Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
 	LocationData(333, "Enhancement Rate Up Shop Upgrade 1", "Shop", []),
 	LocationData(334, "Enhancement Rate Up Shop Upgrade 2", "Shop", []),
 	LocationData(335, "Enhancement Rate Up Shop Upgrade 3", "Shop", [], Has("Progressive Rod") | Has("Stamps Shop Upgrade")),
 	LocationData(336, "Enhancement Rate Up Shop Upgrade 4", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 2) & Has("Progressive Pickaxe", 2)) | (Has("Progressive Stage", 3) & Has("Money Gain Up Progressive Shop Upgrade", 2) & Has("Stamps Shop Upgrade"))),
-	LocationData(337, "Enhancement Rate Up Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 4) & Has("Progressive Pickaxe", 4)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 2)) & Has("Money Gain Up Progressive Shop Upgrade", 4) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
+	LocationData(337, "Enhancement Rate Up Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 4) & Has("Progressive Pickaxe", 4)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 2)) & Has("Money Gain Up Progressive Shop Upgrade", 4) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
 	LocationData(338, "Marketing Shop Upgrade 1", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 1) & Has("Progressive Pickaxe", 1)) | (Has("Progressive Stage", 2) & Has("Money Gain Up Progressive Shop Upgrade", 1) & Has("Stamps Shop Upgrade"))),
 	LocationData(339, "Marketing Shop Upgrade 2", "Shop", [], (Has("Progressive Rod", 1) & Has("Progressive Axe", 2) & Has("Progressive Pickaxe", 2)) | (Has("Progressive Stage", 3) & Has("Money Gain Up Progressive Shop Upgrade", 2) & Has("Stamps Shop Upgrade"))),
-	LocationData(340, "Marketing Shop Upgrade 3", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 3) & Has("Progressive Pickaxe", 3)) | ((Has("Progressive Stage", 4) | Has("Progressive Stage (Hard)", 1)) & Has("Money Gain Up Progressive Shop Upgrade", 3) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(341, "Marketing Shop Upgrade 4", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 4) & Has("Progressive Pickaxe", 4)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 2)) & Has("Money Gain Up Progressive Shop Upgrade", 4) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
-	LocationData(342, "Marketing Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 3) & Has("Progressive Axe", 4) & Has("Progressive Pickaxe", 4)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 3)) & Has("Money Gain Up Progressive Shop Upgrade", 5) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade"))),
+	LocationData(340, "Marketing Shop Upgrade 3", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 3) & Has("Progressive Pickaxe", 3)) | ((Has("Progressive Stage", 4) | Has("Progressive Stage (Hard)", 1)) & Has("Money Gain Up Progressive Shop Upgrade", 3) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(341, "Marketing Shop Upgrade 4", "Shop", [], (Has("Progressive Rod", 2) & Has("Progressive Axe", 4) & Has("Progressive Pickaxe", 4)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 2)) & Has("Money Gain Up Progressive Shop Upgrade", 4) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
+	LocationData(342, "Marketing Shop Upgrade 5", "Shop", [], (Has("Progressive Rod", 3) & Has("Progressive Axe", 4) & Has("Progressive Pickaxe", 4)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 3)) & Has("Money Gain Up Progressive Shop Upgrade", 5) & item_level_requirement("Super Chatto Time!", 1) & Has("Stamps Shop Upgrade"))),
 	LocationData(343, "Obtain 50 Wheat", "HoloHouse", [], (Has("Standard Soil") | Has("Expedited Soil") | Has("Enhanced Soil")) & Has("Wheat Seed")),
 	LocationData(344, "Obtain 50 Tomato", "HoloHouse", [], (Has("Standard Soil") | Has("Expedited Soil") | Has("Enhanced Soil")) & Has("Tomato Seed")),
 	LocationData(345, "Obtain 50 Potato", "HoloHouse", [], (Has("Standard Soil") | Has("Expedited Soil") | Has("Enhanced Soil")) & Has("Potato Seed")),
@@ -540,6 +546,67 @@ location_data = [
 	LocationData(503, "Defeat 1 Otaku", "StageEnemyCheck", [], stage_rule_requirement(3, False) | stage_rule_requirement(2, True)),
 ]
 
+item_levels = [
+["Wamy Water", 7, 504],
+["Psycho Axe", 7, 511],
+["X-Potato", 7, 518],
+["Bounce Ball", 7, 525],
+["Sausage", 7, 532],
+["Glowstick", 7, 539],
+["Spider Cooking", 7, 546],
+["Plug Type Asacoco", 7, 553],
+["BL Book", 7, 560],
+["Elite Lava Bucket", 7, 567],
+["Holo Bomb", 7, 574],
+["Cutting Board", 7, 581],
+["Fan Beam", 7, 588],
+["Idol Song", 7, 595],
+["CEO's Tears", 7, 602],
+["EN's Curse", 7, 609],
+["Owl Dagger", 7, 616],
+["Energy Drink", 3, 623],
+["Plushie", 3, 626],
+["Limiter", 3, 629],
+["Beetle", 3, 632],
+["Kusogaki Shackles", 3, 635],
+["Ninja Headband", 3, 638],
+["Chicken's Feather", 3, 641],
+["Raven Feather", 1, 644],
+["Body Pillow", 5, 645],
+["Full Meal", 1, 650],
+["Piki Piki Piman", 3, 651],
+["Nurse's Horn", 3, 654],
+["Headphones", 5, 657],
+["Uber Sheep", 5, 662],
+["Knightly Milk", 3, 667],
+["Sake", 3, 670],
+["Face Mask", 1, 673],
+["Credit Card", 5, 674],
+["Gorilla's Paw", 3, 679],
+["Super Chatto Time!", 5, 682],
+["Halu", 5, 687],
+["Injection Type Asacoco", 3, 692],
+["Idol Costume", 5, 695],
+["GWS Pill", 3, 700],
+["Just Bandage", 3, 703],
+["Breastplate", 3, 706],
+["Study Glasses", 5, 709],
+["Blacksmith's Gear", 3, 714],
+["Hope Soda", 5, 717],
+["Stolen Piggy Bank", 3, 722],
+["Candy Kingdom Sweets", 3, 725],
+["Researcher's Coat", 3, 728],
+["Membership", 3, 731],
+["Devil Hat", 3, 734],
+["Focus Shades", 3, 737],
+["Corporation Pin", 3, 740],
+["Promise Tiara", 3, 743],
+]
+
+for cur_item in item_levels:
+	for level in range(cur_item[1]):
+		location_data.append(LocationData(cur_item[2] + level, "Get Level " + str(level + 1) + " " + cur_item[0], "Stage", [], item_level_requirement(cur_item[0], level + 1)))
+
 # Each Location instance must correctly report the "game" it belongs to.
 # To make this simple, it is common practice to subclass the basic Location class and override the "game" field.
 class HoloCureLocation(Location):
@@ -688,6 +755,15 @@ def create_regular_locations(world: HoloCureWorld) -> None:
 				continue
 			elif cur_location_data.region_name == "Time Mode":
 				continue
+#		if not world.options.enable_hard_stages:
+#			if cur_location_data.region_name == "Stage 1 (Hard)":
+#				continue
+#			elif cur_location_data.region_name == "Stage 2 (Hard)":
+#				continue
+#			elif cur_location_data.region_name == "Stage 3 (Hard)":
+#				continue
+#			elif cur_location_data.region_name == "Stage 4 (Hard)":
+#				continue
 		if (not is_stage_enabled(world) or not world.options.grindy_checks) and cur_location_data.region_name == "Grindy Stage":
 			continue
 		if (not is_stage_enabled(world) or not world.options.enable_unique_enemy_checks) and cur_location_data.region_name == "StageEnemyCheck":
@@ -700,7 +776,8 @@ def create_regular_locations(world: HoloCureWorld) -> None:
 
 		if cur_location_data.location_id >= 1 and cur_location_data.location_id <= 201:
 			if not getattr(world.multiworld, "generation_is_fake", False):
-				world.achievement_locations.append(cur_location_data.location_id)
+				if cur_location_data.location_name not in world.options.achievement_exclude_list.value:
+					world.achievement_locations.append(cur_location_data.location_id)
 		else:
 			world.valid_locations.append(cur_location_data.location_id)
 
@@ -708,15 +785,18 @@ def create_regular_locations(world: HoloCureWorld) -> None:
 		goal_locations = []
 		if world.options.end_goal == EndGoal.option_stage_member:
 			[goal_locations.append(cur_location) for cur_location in world.achievement_locations if "Clear a Stage with " in location_data[cur_location - 1].location_name]
-			goal_locations = world.random.sample(goal_locations, min(len(goal_locations), world.options.hololive_member_goal.value))
+			if len(goal_locations) < world.options.hololive_member_goal.value:
+				raise OptionError('Not enough locations for Stage Member goal')
+			if world.options.allow_stage_clear_randomization:
+				goal_locations = world.random.sample(goal_locations, min(len(goal_locations), world.options.hololive_member_goal.value))
 			[world.achievement_locations.remove(cur_location) for cur_location in goal_locations]
 		elif world.options.end_goal == EndGoal.option_stage:
-			[goal_locations.append(cur_location) for cur_location in world.achievement_locations if "Defeat the Boss of Stage" in location_data[cur_location - 1].location_name and not "(Hard)" in location_data[cur_location - 1].location_name]
-			[world.achievement_locations.remove(cur_location) for cur_location in goal_locations]
+			[goal_locations.append(cur_location.location_id) for cur_location in location_data if "Defeat the Boss of Stage" in cur_location.location_name and not "(Hard)" in cur_location.location_name]
+			[world.achievement_locations.remove(cur_location) for cur_location in goal_locations if cur_location in world.achievement_locations]
 		elif world.options.end_goal == EndGoal.option_stage_hard:
-			[goal_locations.append(cur_location) for cur_location in world.achievement_locations if "Defeat the Boss of Stage" in location_data[cur_location - 1].location_name and "(Hard)" in location_data[cur_location - 1].location_name]
-			[world.achievement_locations.remove(cur_location) for cur_location in goal_locations]
-			
+			[goal_locations.append(cur_location.location_id) for cur_location in location_data if "Defeat the Boss of Stage" in cur_location.location_name and "(Hard)" in cur_location.location_name]
+			[world.achievement_locations.remove(cur_location) for cur_location in goal_locations if cur_location in world.achievement_locations]
+		
 		world.achievement_locations = world.random.sample(world.achievement_locations, max(0, min(len(world.achievement_locations), world.options.achievement_count - len(goal_locations))))
 		world.achievement_locations += goal_locations
 		if world.options.end_goal == EndGoal.option_achievement and len(world.achievement_locations) < world.options.achievement_goal:

@@ -125,6 +125,14 @@
 	DO(inventorySelect) \
 	DO(inventoryID) \
 	DO(fanLetterID) \
+	DO(spawnRate) \
+	DO(cost) \
+	DO(ITEMS) \
+	DO(playerSnapshot) \
+	DO(unlockedItems) \
+	DO(gotAnvil) \
+	DO(items) \
+	DO(paused)
 
 #define MAKE_ENUM(VAR) GML_ ## VAR,
 enum VariableNames
@@ -156,6 +164,7 @@ extern PFUNC_YYGMLScript origSavePlayerSaveScript;
 extern PFUNC_YYGMLScript origLevelPlayerStatUpScript;
 extern PFUNC_YYGMLScript origLoadPlayerSaveScript;
 extern PFUNC_YYGMLScript origInitialPlayerSaveLoadScript;
+extern PFUNC_YYGMLScript origDoAchievementScript;
 
 extern int objInputManagerIndex;
 extern int objAttackControllerIndex;

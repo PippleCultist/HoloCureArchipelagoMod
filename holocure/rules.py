@@ -156,12 +156,13 @@ def set_all_location_rules(world: HoloCureWorld) -> None:
 
 
 def set_completion_condition(world: HoloCureWorld) -> None:
+	from .locations import item_level_requirement
 	if world.options.end_goal == EndGoal.option_stage:
 		world.set_completion_rule(Has("Progressive Stage", 5))
 	elif world.options.end_goal == EndGoal.option_stage_hard:
 		world.set_completion_rule(Has("Progressive Stage (Hard)", 4))
 	elif world.options.end_goal == EndGoal.option_shop:
-		world.set_completion_rule((Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & Has("Super Chatto Time!") & Has("Stamps Shop Upgrade")))
+		world.set_completion_rule((Has("Progressive Rod", 5) & Has("Progressive Axe", 8) & Has("Progressive Pickaxe", 8)) | ((Has("Progressive Stage", 5) | Has("Progressive Stage (Hard)", 4)) & Has("Money Gain Up Progressive Shop Upgrade", 10) & item_level_requirement("Super Chatto Time!", 5) & Has("Stamps Shop Upgrade")))
 	elif world.options.end_goal == EndGoal.option_stage_member:
 		world.set_completion_rule(Has("Clear Stage Count", world.options.hololive_member_goal.value))
 	elif world.options.end_goal == EndGoal.option_achievement:

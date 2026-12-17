@@ -45,12 +45,16 @@ bool newConnectSendChecks = false;
 
 bool isGrindyChecksEnabled = false;
 bool isStageEnabled = false;
+bool isHardStageEnabled = false;
 bool isHoloHouseRandomizationEnabled = false;
 bool isUniqueEnemyCheckEnabled = false;
 bool isLocationHintEnabled = false;
 int hololiveMemberGoal = 1;
 int achievementGoal = 1;
 int endGoal = -1;
+int shopPriceMultiplier = -1;
+bool isItemLevelLocationsEnabled = false;
+bool isItemLevelCapsEnabled = false;
 
 std::unordered_set<locationIndexEnum> serverObtainedLocationSet;
 std::unordered_set<std::string> hololiveMemberIncludeList;
@@ -62,6 +66,7 @@ extern std::unordered_set<locationIndexEnum> obtainedLocationSet;
 extern std::unordered_map<locationIndexEnum, AP_NetworkItem> locationItemHintMap;
 extern std::unordered_set<locationIndexEnum> holoHouseRandomizationLocations;
 extern std::unordered_set<locationIndexEnum> enemyCheckLocations;
+extern std::unordered_set<locationIndexEnum> progressiveItemLevelLocations;
 extern std::unordered_map<goalIndexEnum, std::unordered_set<locationIndexEnum>> goalIndexToLocationListMap;
 extern std::map<locationIndexEnum, std::vector<std::string>> locationToCharacterNameMap;
 extern bool isLoadingAPSave;
@@ -165,12 +170,18 @@ void locationInfoCallback(std::vector<AP_NetworkItem> locationInfoReceive)
 	}
 }
 
+bool isScrollToLogBottom = false;
+
 void handleLogMenu()
 {
 	const ImGuiViewport* main_viewport = ImGui::GetMainViewport();
 	ImGui::SetNextWindowPos(ImVec2(main_viewport->WorkPos.x, main_viewport->WorkPos.y), ImGuiCond_FirstUseEver);
 	ImGui::SetNextWindowSize(ImVec2(400, 720), ImGuiCond_FirstUseEver);
 	ImGui::Begin("Log");
+
+	ImGui::Checkbox("Scroll to bottom of log", &isScrollToLogBottom);
+
+	ImGui::BeginChild("Log Window", ImVec2(ImGui::GetContentRegionAvail().x, ImGui::GetContentRegionAvail().y), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
 
 	ImGuiListClipper clipper;
 	clipper.Begin(static_cast<int>(apLogList.size()));
@@ -182,6 +193,15 @@ void handleLogMenu()
 			ImGui::Text(apLogList[row].c_str());
 		}
 	}
+
+	clipper.End();
+
+	if (isScrollToLogBottom)
+	{
+		ImGui::SetScrollHereY();
+	}
+
+	ImGui::EndChild();
 
 	ImGui::End();
 }
@@ -350,6 +370,10 @@ void sendAPCheck(CInstance* Self, locationIndexEnum sendLocationIndex)
 	{
 		return;
 	}
+	if (!isItemLevelLocationsEnabled && progressiveItemLevelLocations.contains(sendLocationIndex))
+	{
+		return;
+	}
 	if (!hololiveMemberIncludeList.empty() && hololiveMemberIncludeList.size() != 47 && locationToCharacterNameMap.contains(sendLocationIndex))
 	{
 		bool isInIncludeList = false;
@@ -468,6 +492,10 @@ void handleArchipelagoMenu(CInstance* Self)
 			{
 				continue;
 			}
+			if (!isItemLevelLocationsEnabled && progressiveItemLevelLocations.contains(locationPair.first))
+			{
+				continue;
+			}
 			if (!hololiveMemberIncludeList.empty() && hololiveMemberIncludeList.size() != 47 && locationToCharacterNameMap.contains(locationPair.first))
 			{
 				bool isInWhiteList = false;
@@ -524,6 +552,10 @@ void handleArchipelagoMenu(CInstance* Self)
 					continue;
 				}
 				if (!isUniqueEnemyCheckEnabled && enemyCheckLocations.contains(locationPair.first))
+				{
+					continue;
+				}
+				if (!isItemLevelLocationsEnabled && progressiveItemLevelLocations.contains(locationPair.first))
 				{
 					continue;
 				}
@@ -633,11 +665,11 @@ void handleArchipelagoMenu(CInstance* Self)
 			{
 				continue;
 			}
-			if (selectedFilterItemTypeIndex == 3 && (curItem.first < itemIndexEnum_WamyWater || curItem.first > itemIndexEnum_OwlDagger))
+			if (selectedFilterItemTypeIndex == 3 && (curItem.first < itemIndexEnum_WamyWater || curItem.first > itemIndexEnum_OwlDagger) && (curItem.first < itemIndexEnum_ProgressiveWamyWater || curItem.first > itemIndexEnum_ProgressiveOwlDagger))
 			{
 				continue;
 			}
-			if (selectedFilterItemTypeIndex == 4 && (curItem.first < itemIndexEnum_EnergyDrink || curItem.first > itemIndexEnum_PromiseTiara))
+			if (selectedFilterItemTypeIndex == 4 && (curItem.first < itemIndexEnum_EnergyDrink || curItem.first > itemIndexEnum_PromiseTiara) && (curItem.first < itemIndexEnum_ProgressiveEnergyDrink || curItem.first > itemIndexEnum_ProgressivePromiseTiara))
 			{
 				continue;
 			}
@@ -737,6 +769,16 @@ void itemReceiveCallback(int64_t itemID, bool isNotify)
 	else if (itemID >= itemIndexEnum_ProgressiveRod && itemID <= itemIndexEnum_ProgressivePrism)
 	{
 		// HoloHouse Forge
+		itemIndexReceiveQueue.push_back(itemIndexID);
+	}
+	else if (itemID >= itemIndexEnum_ProgressiveWamyWater && itemID <= itemIndexEnum_ProgressiveOwlDagger)
+	{
+		// Progressive Weapon Levels
+		itemIndexReceiveQueue.push_back(itemIndexID);
+	}
+	else if (itemID >= itemIndexEnum_ProgressiveEnergyDrink && itemID <= itemIndexEnum_ProgressivePromiseTiara)
+	{
+		// Progressive Item Levels
 		itemIndexReceiveQueue.push_back(itemIndexID);
 	}
 	else
@@ -890,6 +932,12 @@ void slotDataStageEnabledCallback(int slotData)
 	isStageEnabled = slotData;
 }
 
+void slotDataHardStageEnabledCallback(int slotData)
+{
+	loggingCallback("hard stage enabled: " + std::to_string(slotData));
+	isHardStageEnabled = slotData;
+}
+
 void slotDataEnableHoloHouseRandomizationCallback(int slotData)
 {
 	loggingCallback("Holo House randomization: " + std::to_string(slotData));
@@ -944,6 +992,24 @@ void slotDataAchievementLocationsCallback(std::string slotData)
 	}
 }
 
+void slotDataShopPriceMultiplierCallback(int slotData)
+{
+	loggingCallback("Shop Price Multiplier: " + std::to_string(slotData));
+	shopPriceMultiplier = slotData;
+}
+
+void slotDataEnableItemLevelLocationsCallback(int slotData)
+{
+	loggingCallback("Enable Item Level Locations: " + std::to_string(slotData));
+	isItemLevelLocationsEnabled = slotData;
+}
+
+void slotDataEnableItemLevelCapsCallback(int slotData)
+{
+	loggingCallback("Enable Item Level Caps: " + std::to_string(slotData));
+	isItemLevelCapsEnabled = slotData;
+}
+
 void initArchipelago()
 {
 	AP_Shutdown();
@@ -958,6 +1024,7 @@ void initArchipelago()
 	AP_RegisterSlotDataIntCallback("end_goal", slotDataEndGoalCallback);
 	AP_RegisterSlotDataIntCallback("grindy_checks", slotDataGrindyChecksCallback);
 	AP_RegisterSlotDataIntCallback("enable_stage", slotDataStageEnabledCallback);
+//	AP_RegisterSlotDataIntCallback("enable_hard_stages", slotDataHardStageEnabledCallback);
 	AP_RegisterSlotDataIntCallback("enable_holo_house_randomization", slotDataEnableHoloHouseRandomizationCallback);
 	AP_RegisterSlotDataIntCallback("enable_unique_enemy_checks", slotDataEnableUniqueEnemyChecksCallback);
 	AP_RegisterSlotDataRawCallback("hololive_member_include_list", slotDataHololiveMemberIncludeListCallback);
@@ -965,6 +1032,9 @@ void initArchipelago()
 	AP_RegisterSlotDataIntCallback("achievement_goal", slotDataAchievementGoalCallback);
 	AP_RegisterSlotDataIntCallback("enable_location_hints", slotDataEnableLocationHintsCallback);
 	AP_RegisterSlotDataRawCallback("achievement_locations", slotDataAchievementLocationsCallback);
+	AP_RegisterSlotDataIntCallback("shop_price_multiplier", slotDataShopPriceMultiplierCallback);
+	AP_RegisterSlotDataIntCallback("enable_item_level_locations", slotDataEnableItemLevelLocationsCallback);
+	AP_RegisterSlotDataIntCallback("enable_item_level_caps", slotDataEnableItemLevelCapsCallback);
 	
 	AP_SetLoggingCallback(loggingCallback);
 

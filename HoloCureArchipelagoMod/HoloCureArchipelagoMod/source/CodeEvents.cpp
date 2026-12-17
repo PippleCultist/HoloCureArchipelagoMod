@@ -26,6 +26,8 @@ extern std::unordered_set<locationIndexEnum> enemyCheckLocations;
 extern std::unordered_set<std::string> hololiveMemberIncludeList;
 extern std::map<locationIndexEnum, std::vector<std::string>> locationToCharacterNameMap;
 extern std::unordered_set<int> achievementLocationSet;
+extern std::unordered_map<std::string, itemIndexEnum> IDToProgressiveWeaponMap;
+extern std::unordered_map<std::string, itemIndexEnum> IDToProgressiveItemMap;
 
 extern std::string apPlayerName;
 extern bool newConnectSendChecks;
@@ -41,6 +43,7 @@ extern bool isLocationHintEnabled;
 extern int enhancementLevel;
 extern bool enableDebugLogs;
 extern std::string curSaveName;
+extern int shopPriceMultiplier;
 
 std::random_device rd;
 std::default_random_engine randomGenerator(rd());
@@ -425,6 +428,15 @@ void InputManagerStepBefore(std::tuple<CInstance*, CInstance*, CCode*, int, RVal
 						charArr[1] = 1;
 						RValue characters = g_ModuleInterface->CallBuiltin("ds_map_find_value", { playerSave, "characters" });
 						g_ModuleInterface->CallBuiltin("array_push", { characters, charArr });
+						if (g_ModuleInterface->CallBuiltin("array_length", { characters }).ToInt32() >= itemIndexEnum_HimemoriLuna - itemIndexEnum_AmeliaWatson + 1)
+						{
+							RValue** args = new RValue*[1];
+							RValue unlockAllCharactersName = "idolgroup";
+							RValue result;
+							args[0] = &unlockAllCharactersName;
+							origDoAchievementScript(Self, nullptr, result, 1, args);
+							sendAPCheck(Self, locationIndexEnum_UnlockAllCharacters);
+						}
 					}
 					else if (itemID >= itemIndexEnum_WamyWater && itemID <= itemIndexEnum_OwlDagger)
 					{
@@ -451,6 +463,38 @@ void InputManagerStepBefore(std::tuple<CInstance*, CInstance*, CCode*, int, RVal
 						args[2] = &itemStr;
 						RValue result;
 						origUnlockThingScript(Self, nullptr, result, 3, args);
+					}
+					else if (itemID >= itemIndexEnum_ProgressiveWamyWater && itemID <= itemIndexEnum_ProgressiveOwlDagger)
+					{
+						// Progressive Weapon Level
+						if (curObtainedItems[itemID] == 1)
+						{
+							RValue** args = new RValue * [3];
+							RValue unlockedWeapons = g_ModuleInterface->CallBuiltin("ds_map_find_value", { playerSave, "unlockedWeapons" });
+							RValue weaponName = weaponToIDMap[itemID].c_str();
+							RValue weaponStr = "WEAPON";
+							args[0] = &unlockedWeapons;
+							args[1] = &weaponName;
+							args[2] = &weaponStr;
+							RValue result;
+							origUnlockThingScript(Self, nullptr, result, 3, args);
+						}
+					}
+					else if (itemID >= itemIndexEnum_ProgressiveEnergyDrink && itemID <= itemIndexEnum_ProgressivePromiseTiara)
+					{
+						// Progressive Item Level
+						if (curObtainedItems[itemID] == 1)
+						{
+							RValue** args = new RValue * [3];
+							RValue unlockedItems = g_ModuleInterface->CallBuiltin("ds_map_find_value", { playerSave, "unlockedItems" });
+							RValue itemName = itemToIDMap[itemID].c_str();
+							RValue itemStr = "ITEM";
+							args[0] = &unlockedItems;
+							args[1] = &itemName;
+							args[2] = &itemStr;
+							RValue result;
+							origUnlockThingScript(Self, nullptr, result, 3, args);
+						}
 					}
 					else if (itemID >= itemIndexEnum_SpecialAttackShopUpgrade && itemID <= itemIndexEnum_MarketingProgressiveShopUpgrade)
 					{
@@ -608,6 +652,12 @@ void ShopCreateAfter(std::tuple<CInstance*, CInstance*, CCode*, int, RValue*>& A
 	for (int i = 0; i < arrLen; i++)
 	{
 		RValue optionID = getInstanceVariable(shopItems[i], GML_optionID);
+		RValue cost = getInstanceVariable(shopItems[i], GML_cost);
+		int costArrLen = g_ModuleInterface->CallBuiltin("array_length", { cost }).ToInt32();
+		for (int j = 0; j < costArrLen; j++)
+		{
+			cost[j] = static_cast<int>(cost[j].ToDouble() * shopPriceMultiplier / 100.0f);
+		}
 		if (!shopIDToIndexMap.contains(optionID.ToCString()))
 		{
 			continue;
@@ -637,6 +687,140 @@ void PlayerManagerStepBefore(std::tuple<CInstance*, CInstance*, CCode*, int, RVa
 		{
 			RValue timeArr = g_ModuleInterface->CallBuiltin("variable_global_get", { "time" });
 			timeArr[3] = timeArr[3].ToInt32() + 1;
+		}
+	}
+}
+
+void StageManagerStepBefore(std::tuple<CInstance*, CInstance*, CCode*, int, RValue*>& Args)
+{
+	CInstance* Self = std::get<0>(Args);
+	if (is2xStageTimer)
+	{
+		RValue spawnRate = getInstanceVariable(Self, GML_spawnRate);
+		setInstanceVariable(Self, GML_spawnRate, spawnRate.ToDouble() / 2);
+	}
+}
+
+void StageManagerStepAfter(std::tuple<CInstance*, CInstance*, CCode*, int, RValue*>& Args)
+{
+	CInstance* Self = std::get<0>(Args);
+	if (is2xStageTimer)
+	{
+		RValue spawnRate = getInstanceVariable(Self, GML_spawnRate);
+		setInstanceVariable(Self, GML_spawnRate, spawnRate.ToDouble() * 2);
+	}
+}
+
+std::unordered_set<std::string> modifiedWeaponLevel;
+std::unordered_map<std::string, int> origItemAnvilMaxLevel;
+
+void PlayerManagerDraw64Before(std::tuple<CInstance*, CInstance*, CCode*, int, RValue*>& Args)
+{
+	CInstance* Self = std::get<0>(Args);
+	if (getInstanceVariable(Self, GML_paused).ToBoolean() && getInstanceVariable(Self, GML_gotAnvil).ToBoolean())
+	{
+		RValue playerSnapshot = getInstanceVariable(Self, GML_playerSnapshot);
+		RValue attacks = getInstanceVariable(playerSnapshot, GML_attacks);
+		RValue attackNames = g_ModuleInterface->CallBuiltin("ds_map_keys_to_array", { attacks });
+		int attackNamesLen = g_ModuleInterface->CallBuiltin("array_length", { attackNames }).ToInt32();
+		modifiedWeaponLevel.clear();
+		for (int i = 0; i < attackNamesLen; i++)
+		{
+			RValue curAttackName = attackNames[i];
+			auto weaponIndexFind = IDToProgressiveWeaponMap.find(curAttackName.ToString());
+			if (weaponIndexFind == IDToProgressiveWeaponMap.end())
+			{
+				RValue charSelected = g_ModuleInterface->CallBuiltin("variable_global_get", { "charSelected" });
+				RValue attackID = getInstanceVariable(charSelected, GML_attackID);
+				if (curAttackName.ToString().compare(attackID.ToCString()) != 0)
+				{
+					RValue curAttack = g_ModuleInterface->CallBuiltin("ds_map_find_value", { attacks, curAttackName });
+					RValue config = getInstanceVariable(curAttack, GML_config);
+					if (getInstanceVariable(config, GML_optionType).ToString().compare("Weapon") == 0)
+					{
+						loggingCallback(std::format("Couldn't get attack {}", curAttackName.ToString()));
+					}
+				}
+				continue;
+			}
+			auto find = curObtainedItems.find(weaponIndexFind->second);
+			if (find != curObtainedItems.end())
+			{
+				RValue curAttack = g_ModuleInterface->CallBuiltin("ds_map_find_value", { attacks, curAttackName });
+				RValue config = getInstanceVariable(curAttack, GML_config);
+				setInstanceVariable(config, GML_maxLevel, find->second);
+				modifiedWeaponLevel.insert(curAttackName.ToString());
+			}
+			else
+			{
+				loggingCallback(std::format("Couldn't find level cap for attack {}", curAttackName.ToString()));
+			}
+		}
+
+		RValue itemMap = getInstanceVariable(Self, GML_ITEMS);
+		RValue items = getInstanceVariable(Self, GML_items);
+		RValue itemNames = g_ModuleInterface->CallBuiltin("variable_struct_get_names", { items });
+		int itemNamesLen = g_ModuleInterface->CallBuiltin("array_length", { itemNames }).ToInt32();
+		origItemAnvilMaxLevel.clear();
+		for (int i = 0; i < itemNamesLen; i++)
+		{
+			RValue curItemName = itemNames[i];
+			RValue curItem = g_ModuleInterface->CallBuiltin("ds_map_find_value", { itemMap, curItemName });
+			if (!curItem.IsUndefined())
+			{
+				auto itemIndexFind = IDToProgressiveItemMap.find(curItemName.ToString());
+				if (itemIndexFind == IDToProgressiveItemMap.end())
+				{
+					loggingCallback(std::format("Couldn't get item {}", curItemName.ToString()));
+					continue;
+				}
+				auto find = curObtainedItems.find(itemIndexFind->second);
+				if (find != curObtainedItems.end())
+				{
+					origItemAnvilMaxLevel[curItemName.ToString()] = getInstanceVariable(curItem, GML_maxLevel).ToInt32();
+					setInstanceVariable(curItem, GML_maxLevel, find->second);
+				}
+				else
+				{
+					loggingCallback(std::format("Couldn't find level cap for attack {}", curItemName.ToString()));
+				}
+			}
+		}
+	}
+}
+
+void PlayerManagerDraw64After(std::tuple<CInstance*, CInstance*, CCode*, int, RValue*>& Args)
+{
+	CInstance* Self = std::get<0>(Args);
+	if (getInstanceVariable(Self, GML_paused).ToBoolean() && getInstanceVariable(Self, GML_gotAnvil).ToBoolean())
+	{
+		RValue playerSnapshot = getInstanceVariable(Self, GML_playerSnapshot);
+		RValue attacks = getInstanceVariable(playerSnapshot, GML_attacks);
+		RValue attackNames = g_ModuleInterface->CallBuiltin("ds_map_keys_to_array", { attacks });
+		int attackNamesLen = g_ModuleInterface->CallBuiltin("array_length", { attackNames }).ToInt32();
+		for (int i = 0; i < attackNamesLen; i++)
+		{
+			RValue curAttackName = attackNames[i];
+			if (modifiedWeaponLevel.contains(curAttackName.ToString()))
+			{
+				RValue curAttack = g_ModuleInterface->CallBuiltin("ds_map_find_value", { attacks, curAttackName });
+				RValue config = getInstanceVariable(curAttack, GML_config);
+				setInstanceVariable(config, GML_maxLevel, 7);
+			}
+		}
+
+		RValue itemMap = getInstanceVariable(Self, GML_ITEMS);
+		RValue items = getInstanceVariable(Self, GML_items);
+		RValue itemNames = g_ModuleInterface->CallBuiltin("variable_struct_get_names", { items });
+		int itemNamesLen = g_ModuleInterface->CallBuiltin("array_length", { itemNames }).ToInt32();
+		for (int i = 0; i < itemNamesLen; i++)
+		{
+			RValue curItemName = itemNames[i];
+			if (origItemAnvilMaxLevel.contains(curItemName.ToString()))
+			{
+				RValue curItem = g_ModuleInterface->CallBuiltin("ds_map_find_value", { itemMap, curItemName });
+				setInstanceVariable(curItem, GML_maxLevel, origItemAnvilMaxLevel[curItemName.ToString()]);
+			}
 		}
 	}
 }

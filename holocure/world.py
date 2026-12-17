@@ -96,17 +96,26 @@ class HoloCureWorld(World):
 			self.options.end_goal.value = slot_data["end_goal"]
 			self.options.grindy_checks.value = slot_data["grindy_checks"]
 			self.options.enable_stage.value = slot_data["enable_stage"]
+#			self.options.enable_hard_stages = slot_data["enable_hard_stages"]
 			self.options.enable_holo_house_randomization.value = slot_data["enable_holo_house_randomization"]
 			self.options.enable_unique_enemy_checks.value = slot_data["enable_unique_enemy_checks"]
 			self.options.hololive_member_include_list.value = slot_data["hololive_member_include_list"]
 			self.options.hololive_member_goal.value = slot_data["hololive_member_goal"]
 			self.options.achievement_goal.value = slot_data["achievement_goal"]
+			self.options.allow_stage_clear_randomization.value = slot_data["allow_stage_clear_randomization"]
+			self.options.shop_price_multiplier.value = slot_data["shop_price_multiplier"]
+			self.options.enable_item_level_locations.value = slot_data["enable_item_level_locations"]
+			self.options.enable_item_level_caps.value = slot_data["enable_item_level_caps"]
 
 
 		logger = logging.getLogger()
 		if not self.options.enable_holo_house_randomization and not self.options.enable_stage:
 			logger.warning("HoloHouse and Stage are both disabled which causes an impossible generation. Enabling Stage to fix this")
 			self.options.enable_stage.value = True
+
+#		if not self.options.enable_hard_stages and self.options.end_goal == EndGoal.option_stage_hard:
+#			logger.warning("Enable hard stage is disabled with hard stage as the goal which causes an impossible generation. Enabling hard stages to fix this")
+#			self.options.enable_hard_stages.value = True
 
 		if (self.options.end_goal == EndGoal.option_stage or self.options.end_goal == EndGoal.option_stage_hard) and not self.options.enable_stage:
 			logger.warning("Stage is disabled with clearing Stage as the goal which causes an impossible generation. Enabling Stage to fix this")
@@ -127,6 +136,9 @@ class HoloCureWorld(World):
 		if self.options.end_goal == EndGoal.option_achievement and self.options.achievement_count < self.options.achievement_goal:
 			logger.warning("There are fewer achievements than the goal which causes an impossible generation. Lowering goal")
 			self.options.achievement_goal.value = self.options.achievement_count.value
+
+		if self.options.enable_item_level_caps:
+			self.options.enable_item_level_locations.value = True
 
 		if not getattr(self.multiworld, "generation_is_fake", False):
 			self.achievement_locations = []
@@ -174,7 +186,8 @@ class HoloCureWorld(World):
 	def fill_slot_data(self) -> Mapping[str, Any]:
 		# If you need access to the player's chosen options on the client side, there is a helper for that.
 		slot_data_dict = self.options.as_dict(
-			"end_goal", "grindy_checks", "enable_stage", "enable_holo_house_randomization", "enable_unique_enemy_checks", "hololive_member_include_list", "hololive_member_goal", "achievement_goal"
+			"end_goal", "grindy_checks", "enable_stage", "enable_holo_house_randomization", "enable_unique_enemy_checks", "hololive_member_include_list", "hololive_member_goal", "achievement_goal",
+			"allow_stage_clear_randomization", "shop_price_multiplier", "enable_item_level_locations", "enable_item_level_caps"
 		)
 		settings: HoloCureSettings = get_settings().holocure_options
 		slot_data_dict["enable_location_hints"] = settings["enable_location_hints"]

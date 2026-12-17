@@ -30,6 +30,11 @@ PFUNC_YYGMLScript origSavePlayerSaveScript = nullptr;
 PFUNC_YYGMLScript origLevelPlayerStatUpScript = nullptr;
 PFUNC_YYGMLScript origLoadPlayerSaveScript = nullptr;
 PFUNC_YYGMLScript origInitialPlayerSaveLoadScript = nullptr;
+PFUNC_YYGMLScript origDoAchievementScript = nullptr;
+
+using PFUNC_YYGML_CallExtensionFunction = RValue&(*)(CInstance* Self, CInstance* Other, RValue& Result, int NumArgs, void* arg5, RValue** Args);
+PVOID yyGMLCallExtensionAddress = nullptr;
+PFUNC_YYGML_CallExtensionFunction origYYGMLCallExtensionFunc = nullptr;
 
 CInstance* globalInstance = nullptr;
 
@@ -37,6 +42,21 @@ int objInputManagerIndex = -1;
 int objAttackControllerIndex = -1;
 int objPlayerManagerIndex = -1;
 int objPlayerIndex = -1;
+
+RValue& YYGMLCallExtensionFunctionHookFunc(CInstance* Self, CInstance* Other, RValue& Result, int NumArgs, void* arg5, RValue** Args)
+{
+	if (NumArgs == 1)
+	{
+		// Check to make sure that this is calling the steam_get_achievement function
+		RValue achievementsMap = g_ModuleInterface->CallBuiltin("variable_global_get", { "achievementsMap" });
+		if (!achievementsMap.IsUndefined() && Args[0]->m_Kind == VALUE_STRING && g_ModuleInterface->CallBuiltin("ds_map_exists", { achievementsMap, *Args[0] }).ToBoolean())
+		{
+			Result = true;
+			return Result;
+		}
+	}
+	return origYYGMLCallExtensionFunc(Self, Other, Result, NumArgs, arg5, Args);
+}
 
 AurieStatus FindMemoryPatternAddress(const unsigned char* Pattern, const char* PatternMask, PVOID& outMemoryAddress)
 {
@@ -106,7 +126,7 @@ void initHooks()
 		DbgPrintEx(LOG_SEVERITY_ERROR, "Failed to register callback for %s", "gml_Script_CanSubmitScore@gml_Object_obj_PlayerManager_Create_0");
 		return;
 	}
-	if (!AurieSuccess(callbackManagerInterfacePtr->RegisterScriptFunctionCallback(MODNAME, "gml_Script_DoAchievement", DoAchievementBefore, nullptr, nullptr)))
+	if (!AurieSuccess(callbackManagerInterfacePtr->RegisterScriptFunctionCallback(MODNAME, "gml_Script_DoAchievement", DoAchievementBefore, nullptr, &origDoAchievementScript)))
 	{
 		DbgPrintEx(LOG_SEVERITY_ERROR, "Failed to register callback for %s", "gml_Script_DoAchievement");
 		return;
@@ -211,6 +231,21 @@ void initHooks()
 		DbgPrintEx(LOG_SEVERITY_ERROR, "Failed to register callback for %s", "gml_Script_LoadPlayerSave");
 		return;
 	}
+	if (!AurieSuccess(callbackManagerInterfacePtr->RegisterScriptFunctionCallback(MODNAME, "gml_Script_GeneratePossibleOptions@gml_Object_obj_PlayerManager_Other_23", GeneratePossibleOptionsPlayerManagerOther23Before, GeneratePossibleOptionsPlayerManagerOther23After, nullptr)))
+	{
+		DbgPrintEx(LOG_SEVERITY_ERROR, "Failed to register callback for %s", "gml_Script_GeneratePossibleOptions@gml_Object_obj_PlayerManager_Other_23");
+		return;
+	}
+	if (!AurieSuccess(callbackManagerInterfacePtr->RegisterScriptFunctionCallback(MODNAME, "gml_Script_AddAttack@gml_Object_obj_PlayerManager_Other_24", nullptr, AddAttackPlayerManagerOther24After, nullptr)))
+	{
+		DbgPrintEx(LOG_SEVERITY_ERROR, "Failed to register callback for %s", "gml_Script_AddAttack@gml_Object_obj_PlayerManager_Other_24");
+		return;
+	}
+	if (!AurieSuccess(callbackManagerInterfacePtr->RegisterScriptFunctionCallback(MODNAME, "gml_Script_AddItem@gml_Object_obj_PlayerManager_Other_24", nullptr, AddItemPlayerManagerOther24After, nullptr)))
+	{
+		DbgPrintEx(LOG_SEVERITY_ERROR, "Failed to register callback for %s", "gml_Script_AddItem@gml_Object_obj_PlayerManager_Other_24");
+		return;
+	}
 
 	if (!AurieSuccess(callbackManagerInterfacePtr->RegisterCodeEventCallback(MODNAME, "gml_Object_obj_TitleScreen_Create_0", TitleScreenCreateBefore, nullptr)))
 	{
@@ -245,6 +280,16 @@ void initHooks()
 	if (!AurieSuccess(callbackManagerInterfacePtr->RegisterCodeEventCallback(MODNAME, "gml_Object_obj_PlayerManager_Step_0", PlayerManagerStepBefore, nullptr)))
 	{
 		DbgPrintEx(LOG_SEVERITY_ERROR, "Failed to register callback for %s", "gml_Object_obj_PlayerManager_Step_0");
+		return;
+	}
+	if (!AurieSuccess(callbackManagerInterfacePtr->RegisterCodeEventCallback(MODNAME, "gml_Object_obj_StageManager_Step_0", StageManagerStepBefore, StageManagerStepAfter)))
+	{
+		DbgPrintEx(LOG_SEVERITY_ERROR, "Failed to register callback for %s", "gml_Object_obj_StageManager_Step_0");
+		return;
+	}
+	if (!AurieSuccess(callbackManagerInterfacePtr->RegisterCodeEventCallback(MODNAME, "gml_Object_obj_PlayerManager_Draw_64", PlayerManagerDraw64Before, PlayerManagerDraw64After)))
+	{
+		DbgPrintEx(LOG_SEVERITY_ERROR, "Failed to register callback for %s", "gml_Object_obj_PlayerManager_Draw_64");
 		return;
 	}
 
@@ -307,6 +352,45 @@ EXPORTED AurieStatus ModulePreinitialize(
 		printf("Failed to get YYTK Interface\n");
 		return AURIE_MODULE_DEPENDENCY_NOT_RESOLVED;
 	}
+
+	status = FindMemoryPatternAddress(
+		UTEXT(
+			"\x40\x55"							// PUSH RBP
+			"\x41\x54"							// PUSH R12
+			"\x41\x55"							// PUSH R13
+			"\x41\x56"							// PUSH R14
+			"\x41\x57"							// PUSH R15
+			"\x48\x83\xEC\x50"					// SUB RSP, 0x50
+			"\x48\x8D\x6C\x24\x30"				// LEA RBP => local_48, [RSP + 0x30]
+			"\x48\x89\x5D\x50"					// MOV qword ptr [RBP + local_res8], RBX
+			"\x48\x89\x75\x58"					// MOV qword ptr [RBP + local_res10], RSI
+			"\x48\x89\x7D\x60"					// MOV qword ptr [RBP + local_res18], RDI
+			"\x48\x8B\x05\x22\x19\xED\x01"		// MOV qword ptr [RBP + local_res18], RDI
+		),
+		"xx"
+		"xx"
+		"xx"
+		"xx"
+		"xx"
+		"xxxx"
+		"xxxxx"
+		"xxxx"
+		"xxxx"
+		"xxxx"
+		"xxxxxxx"
+		,
+		yyGMLCallExtensionAddress
+	);
+	if (!AurieSuccess(status))
+	{
+		LogPrint(LOG_SEVERITY_ERROR, "Failed to find memory address for %s", "YYGML_CallExtensionFunction");
+		return AURIE_MODULE_INITIALIZATION_FAILED;
+	}
+
+	PVOID YYGMLCallExtensionFunctionTrampolineFunc = nullptr;
+	status = MmCreateHook(Module, "YYGML_CallExtensionFunction", yyGMLCallExtensionAddress, YYGMLCallExtensionFunctionHookFunc, &YYGMLCallExtensionFunctionTrampolineFunc);
+	origYYGMLCallExtensionFunc = static_cast<PFUNC_YYGML_CallExtensionFunction>(YYGMLCallExtensionFunctionTrampolineFunc);
+
 
 	g_ModuleInterface->CreateCallback(
 		Module,
