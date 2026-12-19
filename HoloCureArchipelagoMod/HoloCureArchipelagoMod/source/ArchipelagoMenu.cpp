@@ -5,7 +5,8 @@
 #include "imgui/imgui.h"
 #include "imgui/imgui_stdlib.h"
 #include "imgui/imgui_impl_dx11.h"
-#include "imgui/imgui_impl_win32.h"
+#include "imgui/imgui_impl_sdl3.h"
+#include "SDL3/SDL.h"
 #include "ScriptFunctions.h"
 #include "CodeEvents.h"
 #include "Constants.h"
@@ -23,8 +24,6 @@ static UINT                     g_ResizeWidth = 0, g_ResizeHeight = 0;
 static ID3D11RenderTargetView* g_mainRenderTargetView = nullptr;
 
 ImGuiIO io;
-
-LRESULT WINAPI WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
 ImVec4 clear_color = ImVec4(0.45f, 0.55f, 0.60f, 1.00f);
 
@@ -59,6 +58,8 @@ bool isItemLevelCapsEnabled = false;
 std::unordered_set<locationIndexEnum> serverObtainedLocationSet;
 std::unordered_set<std::string> hololiveMemberIncludeList;
 std::unordered_set<int> achievementLocationSet;
+
+SDL_Window* window;
 
 extern CallbackManagerInterface* callbackManagerInterfacePtr;
 extern std::map<locationIndexEnum, std::string> locationToNameMap;
@@ -127,38 +128,6 @@ void CreateRenderTarget()
 void CleanupRenderTarget()
 {
 	if (g_mainRenderTargetView) { g_mainRenderTargetView->Release(); g_mainRenderTargetView = nullptr; }
-}
-
-// Forward declare message handler from imgui_impl_win32.cpp
-extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
-
-// Win32 message handler
-// You can read the io.WantCaptureMouse, io.WantCaptureKeyboard flags to tell if dear imgui wants to use your inputs.
-// - When io.WantCaptureMouse is true, do not dispatch mouse input data to your main application, or clear/overwrite your copy of the mouse data.
-// - When io.WantCaptureKeyboard is true, do not dispatch keyboard input data to your main application, or clear/overwrite your copy of the keyboard data.
-// Generally you may always pass all inputs to dear imgui, and hide them from your application based on those two flags.
-LRESULT WINAPI WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
-{
-	if (ImGui_ImplWin32_WndProcHandler(hWnd, msg, wParam, lParam))
-		return true;
-
-	switch (msg)
-	{
-	case WM_SIZE:
-		if (wParam == SIZE_MINIMIZED)
-			return 0;
-		g_ResizeWidth = (UINT)LOWORD(lParam); // Queue resize
-		g_ResizeHeight = (UINT)HIWORD(lParam);
-		return 0;
-	case WM_SYSCOMMAND:
-		if ((wParam & 0xfff0) == SC_KEYMENU) // Disable ALT application menu
-			return 0;
-		break;
-	case WM_DESTROY:
-		::PostQuitMessage(0);
-		return 0;
-	}
-	return ::DefWindowProcW(hWnd, msg, wParam, lParam);
 }
 
 void locationInfoCallback(std::vector<AP_NetworkItem> locationInfoReceive)
@@ -807,32 +776,58 @@ void loadModImguiMenu()
 {
 	if (g_pd3dDevice == nullptr)
 	{
-		// Create application window
-		//ImGui_ImplWin32_EnableDpiAwareness();
-		WNDCLASSEXW wc = { sizeof(wc), CS_CLASSDC, WndProc, 0L, 0L, GetModuleHandle(nullptr), nullptr, nullptr, nullptr, nullptr, L"HoloCure Archipelago Mod", nullptr };
-		::RegisterClassExW(&wc);
-		HWND hwnd = ::CreateWindowW(wc.lpszClassName, L"HoloCure Archipelago Mod", WS_OVERLAPPEDWINDOW, 100, 100, 1280, 720, nullptr, nullptr, wc.hInstance, nullptr);
+		// Setup SDL
+	// [If using SDL_MAIN_USE_CALLBACKS: all code below until the main loop starts would likely be your SDL_AppInit() function]
+		if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
+		{
+			printf("Error: SDL_Init(): %s\n", SDL_GetError());
+			return;
+		}
+
+		// Setup window
+		float main_scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
+		SDL_WindowFlags window_flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+		window = SDL_CreateWindow("HoloCure Archipelago Mod", (int)(1280 * main_scale), (int)(800 * main_scale), window_flags);
+		if (window == nullptr)
+		{
+			printf("Error: SDL_CreateWindow(): %s\n", SDL_GetError());
+			return;
+		}
+
+		SDL_PropertiesID props = SDL_GetWindowProperties(window);
+		HWND hwnd = (HWND)SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
+
 		// Initialize Direct3D
 		if (!CreateDeviceD3D(hwnd))
 		{
 			CleanupDeviceD3D();
-			::UnregisterClassW(wc.lpszClassName, wc.hInstance);
 			return;
 		}
 
-		// Show the window
-		::ShowWindow(hwnd, SW_SHOWDEFAULT);
-		::UpdateWindow(hwnd);
+		SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+		SDL_ShowWindow(window);
 
+		// Setup Dear ImGui context
 		IMGUI_CHECKVERSION();
 		ImGui::CreateContext();
-		io = ImGui::GetIO();
+		ImGuiIO& io = ImGui::GetIO(); (void)io;
 		io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;     // Enable Keyboard Controls
 		io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;      // Enable Gamepad Controls
 
+		// Setup Dear ImGui style
+		ImGuiStyle& style = ImGui::GetStyle();
 		ImGui::StyleColorsDark();
+		//ImGui::StyleColorsLight();
+		//style.FontSizeBase = 16.0f;           // Default to 13.0f when unspecified, which allows crisp legacy font for non-4K screens.
+		style.FrameRounding = 3.0f;
+		style.GrabRounding = 3.0f;
+
+		// Setup scaling
+		style.ScaleAllSizes(main_scale);        // Bake a fixed style scale. (until we have a solution for dynamic style scaling, changing this requires resetting Style + calling this again)
+		style.FontScaleDpi = main_scale;        // Set initial font scale. (in docking branch: using io.ConfigDpiScaleFonts=true automatically overrides this for every window depending on the current monitor)
+
 		// Setup Platform/Renderer backends
-		ImGui_ImplWin32_Init(hwnd);
+		ImGui_ImplSDL3_InitForD3D(window);
 		ImGui_ImplDX11_Init(g_pd3dDevice, g_pd3dDeviceContext);
 	}
 }
@@ -863,39 +858,37 @@ void renderImguiWindow(CInstance* Self)
 	}
 
 	{
-		// Poll and handle messages (inputs, window resize, etc.)
-		// See the WndProc() function below for our to dispatch events to the Win32 backend.
-		MSG msg;
-		while (::PeekMessage(&msg, nullptr, 0U, 0U, PM_REMOVE))
+		SDL_Event event;
+		while (SDL_PollEvent(&event))
 		{
-			::TranslateMessage(&msg);
-			::DispatchMessage(&msg);
-			if (msg.message == WM_QUIT)
+			ImGui_ImplSDL3_ProcessEvent(&event);
+			if (event.type == SDL_EVENT_QUIT)
 			{
-
+				return;
+			}
+			if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && event.window.windowID == SDL_GetWindowID(window))
+			{
+				return;
+			}
+			if (event.type == SDL_EVENT_WINDOW_RESIZED && event.window.windowID == SDL_GetWindowID(window))
+			{
+				// Release all outstanding references to the swap chain's buffers before resizing.
+				CleanupRenderTarget();
+				g_pSwapChain->ResizeBuffers(0, 0, 0, DXGI_FORMAT_UNKNOWN, 0);
+				CreateRenderTarget();
 			}
 		}
 
-		// Handle window being minimized or screen locked
-		if (g_SwapChainOccluded && g_pSwapChain->Present(0, DXGI_PRESENT_TEST) == DXGI_STATUS_OCCLUDED)
+		// [If using SDL_MAIN_USE_CALLBACKS: all code below would likely be your SDL_AppIterate() function]
+		if (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED)
 		{
-			::Sleep(10);
+			SDL_Delay(10);
 			return;
-		}
-		g_SwapChainOccluded = false;
-
-		// Handle window resize (we don't resize directly in the WM_SIZE handler)
-		if (g_ResizeWidth != 0 && g_ResizeHeight != 0)
-		{
-			CleanupRenderTarget();
-			g_pSwapChain->ResizeBuffers(0, g_ResizeWidth, g_ResizeHeight, DXGI_FORMAT_UNKNOWN, 0);
-			g_ResizeWidth = g_ResizeHeight = 0;
-			CreateRenderTarget();
 		}
 
 		// Start the Dear ImGui frame
 		ImGui_ImplDX11_NewFrame();
-		ImGui_ImplWin32_NewFrame();
+		ImGui_ImplSDL3_NewFrame();
 		ImGui::NewFrame();
 
 		handleImGUI(Self);
@@ -907,10 +900,8 @@ void renderImguiWindow(CInstance* Self)
 		g_pd3dDeviceContext->ClearRenderTargetView(g_mainRenderTargetView, clear_color_with_alpha);
 		ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
 
-		// Present
-		HRESULT hr = g_pSwapChain->Present(1, 0);   // Present with vsync
-		//HRESULT hr = g_pSwapChain->Present(0, 0); // Present without vsync
-		g_SwapChainOccluded = (hr == DXGI_STATUS_OCCLUDED);
+		g_pSwapChain->Present(1, 0); // Present with vsync
+		//g_pSwapChain->Present(0, 0); // Present without vsync
 	}
 }
 
