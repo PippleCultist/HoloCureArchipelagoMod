@@ -146,7 +146,7 @@ const char* const VariableNamesStringsArr[] =
 	SOME_ENUM(MAKE_STRINGS)
 };
 
-extern RValue GMLVarIndexMapGMLHash[1001];
+extern int GMLVarIndexMapGMLHash[1001];
 extern CInstance* globalInstance;
 extern YYTKInterface* g_ModuleInterface;
 extern YYRunnerInterface g_RunnerInterface;
