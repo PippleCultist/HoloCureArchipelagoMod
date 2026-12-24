@@ -21,6 +21,7 @@ I have not used AI to write any code or contribute to this project. I cannot con
 - Go to the folder where `HoloCure.exe` is located and copy over `APCpp.dll` into it
 - Go to the `mods` folder where `HoloCure.exe` is located and locate the `Aurie` folder.
     - In the `Aurie` folder, copy over `HoloCureArchipelagoMod.dll` and `CallbackManagerMod.dll`
+    - If you are playing on Linux, download `AurieCore.dll` from https://github.com/PippleCultist/Aurie/releases/tag/TestBuild3 and replace it in the `Native` folder
 - Running the game either using the executable or through Steam should now launch the mods as well
 ## Common Issues
 - If you deleted the mods folder and are seeing `Missing game executable`, you most likely didn't click `Uninstall Aurie` in AurieManager before deleting the folder. To fix this issue, uninstall Aurie through AurieManager.
