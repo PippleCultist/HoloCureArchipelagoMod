@@ -3,7 +3,7 @@
 #include <YYToolkit/YYTK_Shared.hpp>
 #include <CallbackManager/CallbackManagerInterface.h>
 
-#define VERSION_NUM "v0.2.6"
+#define VERSION_NUM "v0.2.7"
 #define MODNAME "Holocure Archipelago Mod " VERSION_NUM
 
 #define SOME_ENUM(DO) \
@@ -132,6 +132,12 @@
 	DO(unlockedItems) \
 	DO(gotAnvil) \
 	DO(items) \
+	DO(achievementPopUps) \
+	DO(achievementName) \
+	DO(locationName) \
+	DO(playerName) \
+	DO(isSending) \
+	DO(achievementIcon) \
 	DO(paused)
 
 #define MAKE_ENUM(VAR) GML_ ## VAR,
@@ -146,7 +152,7 @@ const char* const VariableNamesStringsArr[] =
 	SOME_ENUM(MAKE_STRINGS)
 };
 
-extern RValue GMLVarIndexMapGMLHash[1001];
+extern int GMLVarIndexMapGMLHash[1001];
 extern CInstance* globalInstance;
 extern YYTKInterface* g_ModuleInterface;
 extern YYRunnerInterface g_RunnerInterface;
@@ -165,6 +171,7 @@ extern PFUNC_YYGMLScript origLevelPlayerStatUpScript;
 extern PFUNC_YYGMLScript origLoadPlayerSaveScript;
 extern PFUNC_YYGMLScript origInitialPlayerSaveLoadScript;
 extern PFUNC_YYGMLScript origDoAchievementScript;
+extern PFUNC_YYGMLScript origDrawTextScribbleExtScript;
 
 extern int objInputManagerIndex;
 extern int objAttackControllerIndex;

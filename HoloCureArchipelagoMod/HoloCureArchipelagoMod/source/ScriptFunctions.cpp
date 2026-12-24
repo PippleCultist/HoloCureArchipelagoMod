@@ -249,7 +249,7 @@ RValue& InventoryAddAfter(CInstance* Self, CInstance* Other, RValue& ReturnValue
 
 	if (foundIndex == -1)
 	{
-		loggingCallback(std::format("Couldn't find item {}", Args[0]->ToString()));
+		loggingCallback(LOG_SEVERITY_ERROR, std::format("Couldn't find item {}", Args[0]->ToString()));
 		return ReturnValue;
 	}
 
@@ -320,7 +320,7 @@ RValue& ConfirmCkiaCreateAfter(CInstance* Self, CInstance* Other, RValue& Return
 			locationIndexEnum locationIndex = static_cast<locationIndexEnum>(locationIndexEnum_MakeStoneAxe + i - 1);
 			if (locationIndex > locationIndexEnum_MakeHololiteAxe)
 			{
-				loggingCallback(std::format("Invalid Axe Check {}", static_cast<int>(locationIndex)));
+				loggingCallback(LOG_SEVERITY_ERROR, std::format("Invalid Axe Check {}", static_cast<int>(locationIndex)));
 			}
 			else
 			{
@@ -335,7 +335,7 @@ RValue& ConfirmCkiaCreateAfter(CInstance* Self, CInstance* Other, RValue& Return
 			locationIndexEnum locationIndex = static_cast<locationIndexEnum>(locationIndexEnum_MakeStonePickaxe + i - 1);
 			if (locationIndex > locationIndexEnum_MakeHololitePickaxe)
 			{
-				loggingCallback(std::format("Invalid Pickaxe Check {}", static_cast<int>(locationIndex)));
+				loggingCallback(LOG_SEVERITY_ERROR, std::format("Invalid Pickaxe Check {}", static_cast<int>(locationIndex)));
 			}
 			else
 			{
@@ -350,7 +350,7 @@ RValue& ConfirmCkiaCreateAfter(CInstance* Self, CInstance* Other, RValue& Return
 			locationIndexEnum locationIndex = static_cast<locationIndexEnum>(locationIndexEnum_MakeBasicPrism + i);
 			if (locationIndex > locationIndexEnum_MakeHololitePrism)
 			{
-				loggingCallback(std::format("Invalid Prism Check {}", static_cast<int>(locationIndex)));
+				loggingCallback(LOG_SEVERITY_ERROR, std::format("Invalid Prism Check {}", static_cast<int>(locationIndex)));
 			}
 			else
 			{
@@ -375,7 +375,7 @@ RValue& CheckLevelingForgeGatherCreateAfter(CInstance* Self, CInstance* Other, R
 		locationIndexEnum locationIndex = static_cast<locationIndexEnum>(locationIndexEnum_ReachWoodcuttingLevel2 + i - 1);
 		if (locationIndex > locationIndexEnum_ReachWoodcuttingLevel9)
 		{
-			loggingCallback(std::format("Invalid Woodcutting Level Check {}", static_cast<int>(locationIndex)));
+			loggingCallback(LOG_SEVERITY_ERROR, std::format("Invalid Woodcutting Level Check {}", static_cast<int>(locationIndex)));
 		}
 		else
 		{
@@ -387,7 +387,7 @@ RValue& CheckLevelingForgeGatherCreateAfter(CInstance* Self, CInstance* Other, R
 		locationIndexEnum locationIndex = static_cast<locationIndexEnum>(locationIndexEnum_ReachMiningLevel2 + i - 1);
 		if (locationIndex > locationIndexEnum_ReachMiningLevel9)
 		{
-			loggingCallback(std::format("Invalid Mining Level Check {}", static_cast<int>(locationIndex)));
+			loggingCallback(LOG_SEVERITY_ERROR, std::format("Invalid Mining Level Check {}", static_cast<int>(locationIndex)));
 		}
 		else
 		{
@@ -403,12 +403,22 @@ RValue& DieEnemyCreateBefore(CInstance* Self, CInstance* Other, RValue& ReturnVa
 	{
 		callbackManagerInterfacePtr->LogToFile(MODNAME, "DieEnemyCreateBefore");
 	}
-	RValue fanLetterID = getInstanceVariable(Self, GML_fanLetterID);
-	auto find = enemyIDToLocationMap.find(fanLetterID.ToString());
+	std::string fanLetterID = getInstanceVariable(Self, GML_fanLetterID).ToString();
+	
+	if (fanLetterID.empty())
+	{
+		return ReturnValue;
+	}
+
+	auto find = enemyIDToLocationMap.find(fanLetterID);
 
 	if (find == enemyIDToLocationMap.end())
 	{
-		loggingCallback(std::format("Couldn't find enemy id for {}", fanLetterID.ToString()));
+		if (fanLetterID.compare("Fubuchun") == 0)
+		{
+			return ReturnValue;
+		}
+		loggingCallback(LOG_SEVERITY_ERROR, std::format("Couldn't find enemy id for {}", fanLetterID));
 		return ReturnValue;
 	}
 
@@ -454,7 +464,7 @@ RValue& GeneratePossibleOptionsPlayerManagerOther23Before(CInstance* Self, CInst
 				RValue attackID = getInstanceVariable(charSelected, GML_attackID);
 				if (curWeaponName.ToString().compare(attackID.ToCString()) != 0)
 				{
-					loggingCallback(std::format("Couldn't find weapon: {}", curWeaponName.ToString()));
+					loggingCallback(LOG_SEVERITY_ERROR, std::format("Couldn't find weapon: {}", curWeaponName.ToString()));
 				}
 				continue;
 			}
@@ -470,7 +480,7 @@ RValue& GeneratePossibleOptionsPlayerManagerOther23Before(CInstance* Self, CInst
 			RValue curWeapon = g_ModuleInterface->CallBuiltin("ds_map_find_value", { attacks, curAttackName });
 			RValue config = getInstanceVariable(curWeapon, GML_config);
 			RValue optionType = getInstanceVariable(config, GML_optionType);
-			if (optionType.ToString().compare("Skill") != 0)
+			if (optionType.ToString().compare("Weapon") == 0)
 			{
 				if (!IDToProgressiveWeaponMap.contains(curAttackName.ToString()))
 				{
@@ -478,7 +488,7 @@ RValue& GeneratePossibleOptionsPlayerManagerOther23Before(CInstance* Self, CInst
 					RValue attackID = getInstanceVariable(charSelected, GML_attackID);
 					if (curAttackName.ToString().compare(attackID.ToCString()) != 0)
 					{
-						loggingCallback(std::format("Couldn't find weapon: {}", curAttackName.ToString()));
+						loggingCallback(LOG_SEVERITY_ERROR, std::format("Couldn't find weapon: {}", curAttackName.ToString()));
 					}
 					continue;
 				}
@@ -529,7 +539,7 @@ RValue& GeneratePossibleOptionsPlayerManagerOther23After(CInstance* Self, CInsta
 			RValue curWeapon = g_ModuleInterface->CallBuiltin("ds_map_find_value", { attacks, curAttackName });
 			RValue config = getInstanceVariable(curWeapon, GML_config);
 			RValue optionType = getInstanceVariable(config, GML_optionType);
-			if (optionType.ToString().compare("Skill") != 0)
+			if (optionType.ToString().compare("Weapon") == 0)
 			{
 				// Assume weapon max level is going to remain 7 for now
 				setInstanceVariable(config, GML_maxLevel, 7);
@@ -571,5 +581,51 @@ RValue& AddItemPlayerManagerOther24After(CInstance* Self, CInstance* Other, RVal
 		}
 	}
 	
+	return ReturnValue;
+}
+
+RValue& PopAchievementAchievementsCreateBefore(CInstance* Self, CInstance* Other, RValue& ReturnValue, int numArgs, RValue** Args)
+{
+	callbackManagerInterfacePtr->CancelOriginalFunction();
+	return ReturnValue;
+}
+
+bool isInDrawPopUp = false;
+
+RValue& DrawPopUpAchievementsCreateBefore(CInstance* Self, CInstance* Other, RValue& ReturnValue, int numArgs, RValue** Args)
+{
+	isInDrawPopUp = true;
+	return ReturnValue;
+}
+
+RValue& DrawPopUpAchievementsCreateAfter(CInstance* Self, CInstance* Other, RValue& ReturnValue, int numArgs, RValue** Args)
+{
+	isInDrawPopUp = false;
+	return ReturnValue;
+}
+
+RValue& DrawTextScribbleExtBefore(CInstance* Self, CInstance* Other, RValue& ReturnValue, int numArgs, RValue** Args)
+{
+	if (isInDrawPopUp)
+	{
+		callbackManagerInterfacePtr->CancelOriginalFunction();
+		RValue achievementPopUps = getInstanceVariable(Self, GML_achievementPopUps);
+		std::string locationName = getInstanceVariable(achievementPopUps[0], GML_locationName).ToString();
+		std::string playerName = getInstanceVariable(achievementPopUps[0], GML_playerName).ToString();
+		bool isSending = getInstanceVariable(achievementPopUps[0], GML_isSending).ToBoolean();
+		RValue message = std::format("{}\n{}{}", locationName.length() > 10 ? locationName.substr(0, 10) + "..." : locationName, isSending ? "<" : ">", playerName).c_str();
+		callbackManagerInterfacePtr->CancelOriginalFunction();
+		RValue** args = new RValue*[9];
+		args[0] = Args[0];
+		args[1] = Args[1];
+		args[2] = &message;
+		args[3] = Args[3];
+		args[4] = Args[4];
+		args[5] = Args[5];
+		args[6] = Args[6];
+		args[7] = Args[7];
+		args[8] = Args[8];
+		return origDrawTextScribbleExtScript(Self, Other, ReturnValue, numArgs, args);
+	}
 	return ReturnValue;
 }

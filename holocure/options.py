@@ -292,6 +292,13 @@ class EnableItemLevelCaps(Toggle):
 
 	display_name = "Enable Item Level Caps"
 
+class EnableStartWithSpecial(DefaultOnToggle):
+	"""
+	If enabled, this will start you with special unlocked
+	"""
+
+	display_name = "Enable Start With Special"
+
 # We must now define a dataclass inheriting from PerGameCommonOptions that we put all our options in.
 # This is in the format "option_name_in_snake_case: OptionClassName".
 @dataclass
@@ -317,6 +324,7 @@ class HoloCureOptions(PerGameCommonOptions):
 	achievement_exclude_list: AchievementExcludeList
 	enable_item_level_locations: EnableItemLevelLocations
 	enable_item_level_caps: EnableItemLevelCaps
+	enable_start_with_special: EnableStartWithSpecial
 
 
 # If we want to group our options by similar type, we can do so as well. This looks nice on the website.
@@ -325,7 +333,7 @@ option_groups = [
 		"Gameplay Options",
 		[EndGoal, GrindyChecks, EnableStage, EnableHoloHouseRandomization, EnableUniqueEnemyChecks, HololiveMemberIncludeList, HololiveMemberExcludeList, HololiveMemberGoal, AchievementGoal,
 		ItemPoolHololiveMemberCount, StartingHololiveMemberCount, StartingWeaponCount, StartingItemCount, EnableEasierStart, AchievementCount, AllowStageClearRandomization, ShopPriceMultiplier,
-		AchievementExcludeList, EnableItemLevelLocations, EnableItemLevelCaps],
+		AchievementExcludeList, EnableItemLevelLocations, EnableItemLevelCaps, EnableStartWithSpecial],
 	),
 ]
 

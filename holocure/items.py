@@ -558,7 +558,6 @@ def create_all_items(world: HoloCureWorld) -> None:
 	
 
 	shop: list[Item] = [
-		world.create_item("Special Attack Shop Upgrade"),
 		world.create_item("Growth Progressive Shop Upgrade"),
 		world.create_item("Growth Progressive Shop Upgrade"),
 		world.create_item("Growth Progressive Shop Upgrade"),
@@ -708,6 +707,11 @@ def create_all_items(world: HoloCureWorld) -> None:
 		world.push_precollected(world.create_item("ATK Progressive Shop Upgrade"))
 		world.push_precollected(world.create_item("SPD Progressive Shop Upgrade"))
 		world.push_precollected(world.create_item("Haste Up Progressive Shop Upgrade"))
+
+	if world.options.enable_start_with_special:
+		world.push_precollected(world.create_item("Special Attack Shop Upgrade"))
+	else:
+		shop.append(world.create_item("Special Attack Shop Upgrade"))
 
 	if is_holo_house_enabled(world):
 		if not is_stage_enabled(world):

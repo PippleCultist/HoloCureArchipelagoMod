@@ -5,8 +5,38 @@
 
 enum locationIndexEnum;
 
+struct logData
+{
+	AurieLogSeverity logLevel;
+	std::string logMessage;
+
+	logData() : logLevel(LOG_SEVERITY_INFO)
+	{
+	}
+
+	logData(AurieLogSeverity logLevel, std::string logMessage) : logLevel(logLevel), logMessage(logMessage)
+	{
+	}
+};
+
+struct popUpAPData
+{
+	std::string locationName;
+	std::string itemName;
+	std::string playerName;
+	bool isSending;
+
+	popUpAPData() : isSending(false)
+	{
+	}
+
+	popUpAPData(std::string locationName, std::string itemName, std::string playerName, bool isSending) : locationName(locationName), itemName(itemName), playerName(playerName), isSending(isSending)
+	{
+	}
+};
+
 void sendAPCheck(CInstance* Self, locationIndexEnum sendLocationIndex);
-void loggingCallback(std::string logMessage);
+void loggingCallback(AurieLogSeverity logLevel, std::string logMessage);
 
 bool CreateDeviceD3D(HWND hWnd);
 void CleanupDeviceD3D();

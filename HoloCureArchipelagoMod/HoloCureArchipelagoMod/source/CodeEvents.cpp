@@ -28,6 +28,9 @@ extern std::map<locationIndexEnum, std::vector<std::string>> locationToCharacter
 extern std::unordered_set<int> achievementLocationSet;
 extern std::unordered_map<std::string, itemIndexEnum> IDToProgressiveWeaponMap;
 extern std::unordered_map<std::string, itemIndexEnum> IDToProgressiveItemMap;
+extern std::deque<popUpAPData> popUpAPDataDeque;
+extern std::unordered_map<std::string, std::string> itemNameToAssetIndexNameMap;
+extern std::unordered_map<std::string, int> assetIndexNameToIndexMap;
 
 extern std::string apPlayerName;
 extern bool newConnectSendChecks;
@@ -39,11 +42,11 @@ extern bool is2xStageTimer;
 extern int hololiveMemberGoal;
 extern int achievementGoal;
 extern int endGoal;
-extern bool isLocationHintEnabled;
 extern int enhancementLevel;
 extern bool enableDebugLogs;
 extern std::string curSaveName;
 extern int shopPriceMultiplier;
+extern bool isItemLevelCapsEnabled;
 
 std::random_device rd;
 std::default_random_engine randomGenerator(rd());
@@ -59,6 +62,7 @@ int locationHintTimer = 300;
 bool hasLoadedSave = false;
 int serverSaveIDRequestTimer = -1;
 int serverSaveID = 0;
+int playerID = -1;
 bool isLoadingAPSave = false;
 AP_GetServerDataRequest saveIDRequest;
 
@@ -74,7 +78,8 @@ void InputManagerStepBefore(std::tuple<CInstance*, CInstance*, CCode*, int, RVal
 
 	if (AP_GetConnectionStatus() == AP_ConnectionStatus::Authenticated)
 	{
-		if (isLocationHintEnabled && locationItemHintMap.empty())
+		playerID = AP_GetPlayerID();
+		if (locationItemHintMap.empty())
 		{
 			locationHintTimer++;
 			if (locationHintTimer >= 300)
@@ -147,7 +152,7 @@ void InputManagerStepBefore(std::tuple<CInstance*, CInstance*, CCode*, int, RVal
 				{
 					if (serverSaveID == 0)
 					{
-						loggingCallback("No id found on server");
+						loggingCallback(LOG_SEVERITY_INFO, "No id found on server");
 						AP_SetServerDataRequest serverSaveIDSetRequest;
 						RValue saveDir;
 						g_ModuleInterface->GetBuiltin("game_save_id", nullptr, NULL_INDEX, saveDir);
@@ -181,7 +186,7 @@ void InputManagerStepBefore(std::tuple<CInstance*, CInstance*, CCode*, int, RVal
 						}
 						serverSaveID = minSaveIndex;
 						curSaveName = std::format("ArchipelagoSave_{}_{}.dat", apPlayerName, minSaveIndex);
-						loggingCallback(std::format("Server save not found. Creating new save {}", curSaveName));
+						loggingCallback(LOG_SEVERITY_INFO, std::format("Server save not found. Creating new save {}", curSaveName));
 
 						serverSaveIDSetRequest.key = "HoloCureArchipelagoModSave" + std::to_string(AP_GetPlayerID());
 						serverSaveIDSetRequest.operations = { { "replace", &serverSaveID } };
@@ -200,7 +205,7 @@ void InputManagerStepBefore(std::tuple<CInstance*, CInstance*, CCode*, int, RVal
 						origFileExistsFunc(result, Self, nullptr, 1, saveName);
 						if (result.ToBoolean())
 						{
-							loggingCallback(std::format("Loading save {}", curSaveName));
+							loggingCallback(LOG_SEVERITY_INFO, std::format("Loading save {}", curSaveName));
 							isLoadingAPSave = true;
 							RValue attackController = g_ModuleInterface->CallBuiltin("instance_find", { objAttackControllerIndex, 0 });
 							if (attackController.ToInt32() < 0)
@@ -215,7 +220,7 @@ void InputManagerStepBefore(std::tuple<CInstance*, CInstance*, CCode*, int, RVal
 						}
 						else
 						{
-							loggingCallback(std::format("{} not found. Creating new save", curSaveName));
+							loggingCallback(LOG_SEVERITY_INFO, std::format("{} not found. Creating new save", curSaveName));
 							origSavePlayerSaveScript(Self, nullptr, result, 0, nullptr);
 						}
 					}
@@ -223,7 +228,7 @@ void InputManagerStepBefore(std::tuple<CInstance*, CInstance*, CCode*, int, RVal
 				}
 				else if (saveIDRequest.status == AP_RequestStatus::Error)
 				{
-					loggingCallback(std::format("Failed to get server save id. Retrying..."));
+					loggingCallback(LOG_SEVERITY_ERROR, std::format("Failed to get server save id. Retrying..."));
 					saveIDRequest.key = "HoloCureArchipelagoModSave" + std::to_string(AP_GetPlayerID());
 					saveIDRequest.type = AP_DataType::Int;
 					saveIDRequest.value = &serverSaveID;
@@ -717,7 +722,7 @@ std::unordered_map<std::string, int> origItemAnvilMaxLevel;
 void PlayerManagerDraw64Before(std::tuple<CInstance*, CInstance*, CCode*, int, RValue*>& Args)
 {
 	CInstance* Self = std::get<0>(Args);
-	if (getInstanceVariable(Self, GML_paused).ToBoolean() && getInstanceVariable(Self, GML_gotAnvil).ToBoolean())
+	if (isItemLevelCapsEnabled && getInstanceVariable(Self, GML_paused).ToBoolean() && getInstanceVariable(Self, GML_gotAnvil).ToBoolean())
 	{
 		RValue playerSnapshot = getInstanceVariable(Self, GML_playerSnapshot);
 		RValue attacks = getInstanceVariable(playerSnapshot, GML_attacks);
@@ -738,7 +743,7 @@ void PlayerManagerDraw64Before(std::tuple<CInstance*, CInstance*, CCode*, int, R
 					RValue config = getInstanceVariable(curAttack, GML_config);
 					if (getInstanceVariable(config, GML_optionType).ToString().compare("Weapon") == 0)
 					{
-						loggingCallback(std::format("Couldn't get attack {}", curAttackName.ToString()));
+						loggingCallback(LOG_SEVERITY_ERROR, std::format("Couldn't get attack {}", curAttackName.ToString()));
 					}
 				}
 				continue;
@@ -753,7 +758,7 @@ void PlayerManagerDraw64Before(std::tuple<CInstance*, CInstance*, CCode*, int, R
 			}
 			else
 			{
-				loggingCallback(std::format("Couldn't find level cap for attack {}", curAttackName.ToString()));
+				loggingCallback(LOG_SEVERITY_ERROR, std::format("Couldn't find level cap for attack {}", curAttackName.ToString()));
 			}
 		}
 
@@ -771,7 +776,7 @@ void PlayerManagerDraw64Before(std::tuple<CInstance*, CInstance*, CCode*, int, R
 				auto itemIndexFind = IDToProgressiveItemMap.find(curItemName.ToString());
 				if (itemIndexFind == IDToProgressiveItemMap.end())
 				{
-					loggingCallback(std::format("Couldn't get item {}", curItemName.ToString()));
+					loggingCallback(LOG_SEVERITY_ERROR, std::format("Couldn't get item {}", curItemName.ToString()));
 					continue;
 				}
 				auto find = curObtainedItems.find(itemIndexFind->second);
@@ -782,7 +787,7 @@ void PlayerManagerDraw64Before(std::tuple<CInstance*, CInstance*, CCode*, int, R
 				}
 				else
 				{
-					loggingCallback(std::format("Couldn't find level cap for attack {}", curItemName.ToString()));
+					loggingCallback(LOG_SEVERITY_ERROR, std::format("Couldn't find level cap for item {}", curItemName.ToString()));
 				}
 			}
 		}
@@ -792,7 +797,7 @@ void PlayerManagerDraw64Before(std::tuple<CInstance*, CInstance*, CCode*, int, R
 void PlayerManagerDraw64After(std::tuple<CInstance*, CInstance*, CCode*, int, RValue*>& Args)
 {
 	CInstance* Self = std::get<0>(Args);
-	if (getInstanceVariable(Self, GML_paused).ToBoolean() && getInstanceVariable(Self, GML_gotAnvil).ToBoolean())
+	if (isItemLevelCapsEnabled && getInstanceVariable(Self, GML_paused).ToBoolean() && getInstanceVariable(Self, GML_gotAnvil).ToBoolean())
 	{
 		RValue playerSnapshot = getInstanceVariable(Self, GML_playerSnapshot);
 		RValue attacks = getInstanceVariable(playerSnapshot, GML_attacks);
@@ -822,5 +827,46 @@ void PlayerManagerDraw64After(std::tuple<CInstance*, CInstance*, CCode*, int, RV
 				setInstanceVariable(curItem, GML_maxLevel, origItemAnvilMaxLevel[curItemName.ToString()]);
 			}
 		}
+	}
+}
+
+void AchievementsStepBefore(std::tuple<CInstance*, CInstance*, CCode*, int, RValue*>& Args)
+{
+	if (popUpAPDataDeque.empty())
+	{
+		return;
+	}
+
+	CInstance* Self = std::get<0>(Args);
+	RValue achievementPopUps = getInstanceVariable(Self, GML_achievementPopUps);
+	if (g_ModuleInterface->CallBuiltin("array_length", { achievementPopUps }).ToInt32() == 0)
+	{
+		auto& curPopUpAPData = popUpAPDataDeque.front();
+		RValue popUpStruct;
+		g_RunnerInterface.StructCreate(&popUpStruct);
+		setInstanceVariable(popUpStruct, GML_achievementName, curPopUpAPData.itemName.c_str());
+		setInstanceVariable(popUpStruct, GML_locationName, curPopUpAPData.locationName.c_str());
+		setInstanceVariable(popUpStruct, GML_playerName, curPopUpAPData.playerName.c_str());
+		setInstanceVariable(popUpStruct, GML_isSending, curPopUpAPData.isSending);
+
+		int achievementIcon = -1;
+		auto find = itemNameToAssetIndexNameMap.find(curPopUpAPData.itemName);
+		if (find != itemNameToAssetIndexNameMap.end())
+		{
+			auto indexFind = assetIndexNameToIndexMap.find(find->second);
+			if (indexFind != assetIndexNameToIndexMap.end())
+			{
+				achievementIcon = indexFind->second;
+			}
+			else
+			{
+				loggingCallback(LOG_SEVERITY_ERROR, std::format("Couldn't find asset index for {}", find->second));
+			}
+		}
+
+		setInstanceVariable(popUpStruct, GML_achievementIcon, achievementIcon);
+		
+		g_ModuleInterface->CallBuiltin("array_push", { achievementPopUps, popUpStruct });
+		popUpAPDataDeque.pop_front();
 	}
 }

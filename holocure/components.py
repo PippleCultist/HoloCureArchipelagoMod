@@ -1,6 +1,12 @@
 from worlds.LauncherComponents import Component, Type, components, launch
 
 import os
+import tkinter
+import tkinter.filedialog
+import subprocess
+
+from settings import get_settings
+from pathlib import Path
 
 # The most common type of component is a client, but there are other components, such as sprite/palette adjusters.
 # (Note: Some worlds distribute their clients as separate, standalone programs,
@@ -22,10 +28,29 @@ def run_client(*args: str) -> None:
 	parser.add_argument("url", nargs="?", help="Archipelago connection url")
 
 	launch_args = handle_url_arg(parser.parse_args(args))
-	with open(os.getenv('LOCALAPPDATA') + "/HoloCure/ArchipelagoConnect.txt", "w") as f:
-		f.write(launch_args.name + "\n")
-		f.write(launch_args.password + "\n")
-		f.write(launch_args.connect[launch_args.connect.rfind('@') + 1:] + "\n")
+	if launch_args.name is not None:
+		with open(os.getenv('LOCALAPPDATA') + "/HoloCure/ArchipelagoConnect.txt", "w") as f:
+			f.write(launch_args.name + "\n")
+			f.write(launch_args.password + "\n")
+			f.write(launch_args.connect[launch_args.connect.rfind('@') + 1:] + "\n")
+
+	settings: HoloCureSettings = get_settings().holocure_options
+
+	holocure_exe_path = settings["holocure_exe_path"]
+	is_valid_holocure_exe = False
+
+	if not (holocure_exe_path.endswith("HoloCure.exe") and Path(holocure_exe_path).is_file()):
+		new_holocure_exe_path = tkinter.filedialog.askopenfilename(filetypes=[("Holocure exe", (".exe"))], initialdir='C:/Program Files (x86)/Steam/steamapps/common/HoloCure/HoloCure.exe')
+		if (new_holocure_exe_path.endswith("HoloCure.exe")):
+			holocure_exe_path = new_holocure_exe_path
+			settings["holocure_exe_path"] = holocure_exe_path
+			is_valid_holocure_exe = True
+	else:
+		is_valid_holocure_exe = True
+
+	if is_valid_holocure_exe:
+		subprocess.Popen(holocure_exe_path)
+	
 
 
 

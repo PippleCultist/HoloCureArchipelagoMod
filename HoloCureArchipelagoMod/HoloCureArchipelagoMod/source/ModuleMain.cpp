@@ -6,11 +6,15 @@
 #include "CallbackManager/CallbackManagerInterface.h"
 #include "ArchipelagoMenu.h"
 #include "BuiltinFunctions.h"
+#include "Constants.h"
 #include <semaphore>
 using namespace Aurie;
 using namespace YYTK;
 
-RValue GMLVarIndexMapGMLHash[1001];
+extern std::unordered_map<std::string, std::string> itemNameToAssetIndexNameMap;
+extern bool isInDrawPopUp;
+
+int GMLVarIndexMapGMLHash[1001];
 
 TRoutine origStructGetFromHashFunc;
 TRoutine origStructSetFromHashFunc;
@@ -31,12 +35,18 @@ PFUNC_YYGMLScript origLevelPlayerStatUpScript = nullptr;
 PFUNC_YYGMLScript origLoadPlayerSaveScript = nullptr;
 PFUNC_YYGMLScript origInitialPlayerSaveLoadScript = nullptr;
 PFUNC_YYGMLScript origDoAchievementScript = nullptr;
+PFUNC_YYGMLScript origDrawTextScribbleExtScript = nullptr;
 
 using PFUNC_YYGML_CallExtensionFunction = RValue&(*)(CInstance* Self, CInstance* Other, RValue& Result, int NumArgs, void* arg5, RValue** Args);
 PVOID yyGMLCallExtensionAddress = nullptr;
 PFUNC_YYGML_CallExtensionFunction origYYGMLCallExtensionFunc = nullptr;
 
+using PFUNC_DrawSpriteExt = void(*)(CInstance* Self, int sprite, int subimg, float x, float y, float xscale, float yscale, float rot, int color, float alpha);
+PVOID yyGMLDrawSpriteExtAddress = nullptr;
+PFUNC_DrawSpriteExt origYYGMLDrawSpriteExtFunc = nullptr;
+
 CInstance* globalInstance = nullptr;
+std::unordered_map<std::string, int> assetIndexNameToIndexMap;
 
 int objInputManagerIndex = -1;
 int objAttackControllerIndex = -1;
@@ -56,6 +66,23 @@ RValue& YYGMLCallExtensionFunctionHookFunc(CInstance* Self, CInstance* Other, RV
 		}
 	}
 	return origYYGMLCallExtensionFunc(Self, Other, Result, NumArgs, arg5, Args);
+}
+
+void YYGMLDrawSpriteExtHookFunc(CInstance* Self, int sprite, int subimg, float x, float y, float xscale, float yscale, float rot, int color, float alpha)
+{
+	if (isInDrawPopUp)
+	{
+		int width = g_ModuleInterface->CallBuiltin("sprite_get_width", { sprite }).ToInt32();
+		int height = g_ModuleInterface->CallBuiltin("sprite_get_height", { sprite }).ToInt32();
+		if (width > 32 && height > 32)
+		{
+			int xoffset = g_ModuleInterface->CallBuiltin("sprite_get_xoffset", { sprite }).ToInt32();
+			int yoffset = g_ModuleInterface->CallBuiltin("sprite_get_yoffset", { sprite }).ToInt32();
+			origYYGMLDrawSpriteExtFunc(Self, sprite, subimg, x - 15 + lround(32 * static_cast<float>(xoffset) / width), y - 15 + lround(30 * static_cast<float>(yoffset) / height), 32 * xscale / width, 30 * yscale / height, rot, color, alpha);
+			return;
+		}
+	}
+	origYYGMLDrawSpriteExtFunc(Self, sprite, subimg, x, y, xscale, yscale, rot, color, alpha);
 }
 
 AurieStatus FindMemoryPatternAddress(const unsigned char* Pattern, const char* PatternMask, PVOID& outMemoryAddress)
@@ -246,6 +273,21 @@ void initHooks()
 		DbgPrintEx(LOG_SEVERITY_ERROR, "Failed to register callback for %s", "gml_Script_AddItem@gml_Object_obj_PlayerManager_Other_24");
 		return;
 	}
+	if (!AurieSuccess(callbackManagerInterfacePtr->RegisterScriptFunctionCallback(MODNAME, "gml_Script_PopAchievement@gml_Object_obj_Achievements_Create_0", PopAchievementAchievementsCreateBefore, nullptr, nullptr)))
+	{
+		DbgPrintEx(LOG_SEVERITY_ERROR, "Failed to register callback for %s", "gml_Script_PopAchievement@gml_Object_obj_Achievements_Create_0");
+		return;
+	}
+	if (!AurieSuccess(callbackManagerInterfacePtr->RegisterScriptFunctionCallback(MODNAME, "gml_Script_DrawPopUp@gml_Object_obj_Achievements_Create_0", DrawPopUpAchievementsCreateBefore, DrawPopUpAchievementsCreateAfter, nullptr)))
+	{
+		DbgPrintEx(LOG_SEVERITY_ERROR, "Failed to register callback for %s", "gml_Script_DrawPopUp@gml_Object_obj_Achievements_Create_0");
+		return;
+	}
+	if (!AurieSuccess(callbackManagerInterfacePtr->RegisterScriptFunctionCallback(MODNAME, "gml_Script_draw_text_scribble_ext", DrawTextScribbleExtBefore, nullptr, &origDrawTextScribbleExtScript)))
+	{
+		callbackManagerInterfacePtr->LogToFile(MODNAME, "Failed to register callback for %s", "gml_Script_draw_text_scribble_ext");
+		return;
+	}
 
 	if (!AurieSuccess(callbackManagerInterfacePtr->RegisterCodeEventCallback(MODNAME, "gml_Object_obj_TitleScreen_Create_0", TitleScreenCreateBefore, nullptr)))
 	{
@@ -292,6 +334,11 @@ void initHooks()
 		DbgPrintEx(LOG_SEVERITY_ERROR, "Failed to register callback for %s", "gml_Object_obj_PlayerManager_Draw_64");
 		return;
 	}
+	if (!AurieSuccess(callbackManagerInterfacePtr->RegisterCodeEventCallback(MODNAME, "gml_Object_obj_Achievements_Step_0", AchievementsStepBefore, nullptr)))
+	{
+		DbgPrintEx(LOG_SEVERITY_ERROR, "Failed to register callback for %s", "gml_Object_obj_Achievements_Step_0");
+		return;
+	}
 
 	g_RunnerInterface = g_ModuleInterface->GetRunnerInterface();
 	g_ModuleInterface->GetGlobalInstance(&globalInstance);
@@ -309,8 +356,22 @@ void initHooks()
 		{
 			DbgPrintEx(LOG_SEVERITY_ERROR, "Failed to get hash for %s", VariableNamesStringsArr[i]);
 		}
-		GMLVarIndexMapGMLHash[i] = std::move(g_ModuleInterface->CallBuiltin("variable_get_hash", { VariableNamesStringsArr[i] }));
+		GMLVarIndexMapGMLHash[i] = g_ModuleInterface->CallBuiltin("variable_get_hash", { VariableNamesStringsArr[i] }).ToInt32();
 	}
+
+	for (auto itemVarName : itemNameToAssetIndexNameMap)
+	{
+		if (assetIndexNameToIndexMap.contains(itemVarName.second))
+		{
+			continue;
+		}
+		assetIndexNameToIndexMap[itemVarName.second] = g_ModuleInterface->CallBuiltin("asset_get_index", { itemVarName.second.c_str() }).ToInt32();
+		if (assetIndexNameToIndexMap[itemVarName.second] < 0)
+		{
+			callbackManagerInterfacePtr->LogToFile(MODNAME, "Couldn't find index for %s", itemVarName.second.c_str());
+		}
+	}
+
 
 	moduleInitStatus = AURIE_SUCCESS;
 
@@ -384,12 +445,42 @@ EXPORTED AurieStatus ModulePreinitialize(
 	if (!AurieSuccess(status))
 	{
 		LogPrint(LOG_SEVERITY_ERROR, "Failed to find memory address for %s", "YYGML_CallExtensionFunction");
-		return AURIE_MODULE_INITIALIZATION_FAILED;
+	}
+	else
+	{
+		PVOID YYGMLCallExtensionFunctionTrampolineFunc = nullptr;
+		status = MmCreateHook(Module, "YYGML_CallExtensionFunction", yyGMLCallExtensionAddress, YYGMLCallExtensionFunctionHookFunc, &YYGMLCallExtensionFunctionTrampolineFunc);
+		origYYGMLCallExtensionFunc = static_cast<PFUNC_YYGML_CallExtensionFunction>(YYGMLCallExtensionFunctionTrampolineFunc);
 	}
 
-	PVOID YYGMLCallExtensionFunctionTrampolineFunc = nullptr;
-	status = MmCreateHook(Module, "YYGML_CallExtensionFunction", yyGMLCallExtensionAddress, YYGMLCallExtensionFunctionHookFunc, &YYGMLCallExtensionFunctionTrampolineFunc);
-	origYYGMLCallExtensionFunc = static_cast<PFUNC_YYGML_CallExtensionFunction>(YYGMLCallExtensionFunctionTrampolineFunc);
+	status = FindMemoryPatternAddress(
+		UTEXT(
+			"\x48\x89\x5C\x24\x10"				// MOV        qword ptr [RSP + local_res10], RBX
+			"\x57"								// PUSH       RDI
+			"\x48\x83\xEC\x70"					// SUB        RSP, 0x70
+			"\x0F\x29\x74\x24\x60"				// MOVAPS     xmmword ptr [RSP + local_18[0]], XMM6
+			"\x0F\x57\xC0"						// XORPS      XMM0, XMM0
+			"\x0F\x2F\xC2"						// COMISS     XMM0, XMM2
+		),
+		"xxxxx"
+		"x"
+		"xxxx"
+		"xxxxx"
+		"xxx"
+		"xxx"
+		,
+		yyGMLDrawSpriteExtAddress
+	);
+	if (!AurieSuccess(status))
+	{
+		LogPrint(LOG_SEVERITY_ERROR, "Failed to find memory address for %s", "YYGML_DrawSpriteExt");
+	}
+	else
+	{
+		PVOID YYGMLCallDrawSpriteExtTrampolineFunc = nullptr;
+		status = MmCreateHook(Module, "YYGML_DrawSpriteExt", yyGMLDrawSpriteExtAddress, YYGMLDrawSpriteExtHookFunc, &YYGMLCallDrawSpriteExtTrampolineFunc);
+		origYYGMLDrawSpriteExtFunc = static_cast<PFUNC_DrawSpriteExt>(YYGMLCallDrawSpriteExtTrampolineFunc);
+	}
 
 
 	g_ModuleInterface->CreateCallback(

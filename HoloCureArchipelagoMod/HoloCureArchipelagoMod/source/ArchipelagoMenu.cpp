@@ -28,7 +28,7 @@ LRESULT WINAPI WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
 ImVec4 clear_color = ImVec4(0.45f, 0.55f, 0.60f, 1.00f);
 
-std::vector<std::string> apLogList;
+std::vector<logData> apLogList;
 
 std::map<itemIndexEnum, int> curObtainedItems;
 
@@ -59,6 +59,8 @@ bool isItemLevelCapsEnabled = false;
 std::unordered_set<locationIndexEnum> serverObtainedLocationSet;
 std::unordered_set<std::string> hololiveMemberIncludeList;
 std::unordered_set<int> achievementLocationSet;
+
+std::deque<popUpAPData> popUpAPDataDeque;
 
 extern CallbackManagerInterface* callbackManagerInterfacePtr;
 extern std::map<locationIndexEnum, std::string> locationToNameMap;
@@ -171,6 +173,8 @@ void locationInfoCallback(std::vector<AP_NetworkItem> locationInfoReceive)
 }
 
 bool isScrollToLogBottom = false;
+bool isShowErrorLogs = true;
+bool isShowDebugLogs = true;
 
 void handleLogMenu()
 {
@@ -180,6 +184,8 @@ void handleLogMenu()
 	ImGui::Begin("Log");
 
 	ImGui::Checkbox("Scroll to bottom of log", &isScrollToLogBottom);
+	ImGui::Checkbox("Show Error Logs", &isShowErrorLogs);
+	ImGui::Checkbox("Show Debug Logs", &isShowDebugLogs);
 
 	ImGui::BeginChild("Log Window", ImVec2(ImGui::GetContentRegionAvail().x, ImGui::GetContentRegionAvail().y), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar);
 
@@ -190,7 +196,22 @@ void handleLogMenu()
 	{
 		for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; row++)
 		{
-			ImGui::Text(apLogList[row].c_str());
+			if (!isShowErrorLogs && apLogList[row].logLevel == AurieLogSeverity::LOG_SEVERITY_ERROR)
+			{
+				continue;
+			}
+			if (!isShowDebugLogs && apLogList[row].logLevel == AurieLogSeverity::LOG_SEVERITY_DEBUG)
+			{
+				continue;
+			}
+			if (apLogList[row].logLevel == AurieLogSeverity::LOG_SEVERITY_ERROR)
+			{
+				ImGui::TextColored(ImVec4(1, 0, 0, 1), apLogList[row].logMessage.c_str());
+			}
+			else
+			{
+				ImGui::Text(apLogList[row].logMessage.c_str());
+			}
 		}
 	}
 
@@ -330,7 +351,7 @@ void handleGameplayMenu(CInstance* Self)
 		if (ImGui::Button("Load Save"))
 		{
 			curSaveName = curManualSave;
-			loggingCallback(std::format("Loading save {}", curManualSave));
+			loggingCallback(LOG_SEVERITY_INFO, std::format("Loading save {}", curManualSave));
 			isLoadingAPSave = true;
 			RValue result;
 			RValue attackController = g_ModuleInterface->CallBuiltin("instance_find", { objAttackControllerIndex, 0 });
@@ -418,8 +439,15 @@ void sendAPCheck(CInstance* Self, locationIndexEnum sendLocationIndex)
 	{
 		return;
 	}
-	loggingCallback(std::format("Sending location {}", static_cast<int>(sendLocationIndex)));
+	loggingCallback(LOG_SEVERITY_DEBUG, std::format("Sending location {}", static_cast<int>(sendLocationIndex)));
 	AP_SendItem(sendLocationIndex);
+
+	auto find = locationItemHintMap.find(sendLocationIndex);
+
+	if (find != locationItemHintMap.end())
+	{
+		popUpAPDataDeque.push_back(popUpAPData(find->second.locationName, find->second.itemName, find->second.playerName, false));
+	}
 }
 
 bool isForceCheck = false;
@@ -517,7 +545,7 @@ void handleArchipelagoMenu(CInstance* Self)
 			{
 				continue;
 			}
-			if (!locationItemHintMap.empty() && (locationItemHintMap[locationPair.first].flags & itemBitFlag) != itemBitFlag)
+			if (isLocationHintEnabled && !locationItemHintMap.empty() && (locationItemHintMap[locationPair.first].flags & itemBitFlag) != itemBitFlag)
 			{
 				continue;
 			}
@@ -596,7 +624,7 @@ void handleArchipelagoMenu(CInstance* Self)
 						continue;
 					}
 				}
-				if (!locationItemHintMap.empty() && (locationItemHintMap[locationPair.first].flags & itemBitFlag) != itemBitFlag)
+				if (isLocationHintEnabled && !locationItemHintMap.empty() && (locationItemHintMap[locationPair.first].flags & itemBitFlag) != itemBitFlag)
 				{
 					continue;
 				}
@@ -630,7 +658,7 @@ void handleArchipelagoMenu(CInstance* Self)
 				}
 				ImGui::TextColored(textColor, "%s", locationPair.second.c_str());
 
-				if (isLocationHint && !locationItemHintMap.empty())
+				if (isLocationHintEnabled && isLocationHint && !locationItemHintMap.empty())
 				{
 					ImGui::Text("(%s) %s", locationItemHintMap[locationPair.first].playerName.c_str(), locationItemHintMap[locationPair.first].itemName.c_str());
 				}
@@ -718,15 +746,20 @@ void handleImGUI(CInstance* Self)
 	}
 }
 
-void loggingCallback(std::string logMessage)
+void loggingCallback(AurieLogSeverity logLevel, std::string logMessage)
 {
-	apLogList.push_back(logMessage);
+	apLogList.push_back(logData(logLevel, logMessage));
 	callbackManagerInterfacePtr->LogToFile(MODNAME, "%s", logMessage.c_str());
+}
+
+void loggingCallbackWrapper(std::string logMessage)
+{
+	loggingCallback(LOG_SEVERITY_INFO, logMessage);
 }
 
 void itemClearCallback()
 {
-	loggingCallback("Item Clear");
+	loggingCallback(LOG_SEVERITY_DEBUG, "Item Clear");
 	curObtainedItems.clear();
 }
 
@@ -788,11 +821,11 @@ void itemReceiveCallback(int64_t itemID, bool isNotify)
 
 	if (!hasObtainedValidItem)
 	{
-		loggingCallback(std::format("Unrecognized item id {} received", itemID));
+		loggingCallback(LOG_SEVERITY_ERROR, std::format("Unrecognized item id {} received", itemID));
 	}
 	else
 	{
-		loggingCallback(std::format("{} received", itemToNameMap[itemIndexID]));
+		loggingCallback(LOG_SEVERITY_INFO, std::format("{} received", itemToNameMap[itemIndexID]));
 	}
 }
 
@@ -800,7 +833,7 @@ void locationCheckedCallback(int64_t locationID)
 {
 	locationIndexEnum locationIndexID = static_cast<locationIndexEnum>(locationID);
 	serverObtainedLocationSet.insert(locationIndexID);
-	loggingCallback(std::format("{} server checked", locationToNameMap[locationIndexID].c_str()));
+	loggingCallback(LOG_SEVERITY_INFO, std::format("{} server checked", locationToNameMap[locationIndexID].c_str()));
 }
 
 void loadModImguiMenu()
@@ -852,7 +885,17 @@ void renderImguiWindow(CInstance* Self)
 		do
 		{
 			AP_Message* message = AP_GetLatestMessage();
-			loggingCallback(message->text);
+			if (message->type == AP_MessageType::ItemRecv)
+			{
+				AP_ItemRecvMessage* itemReceiveMessage = reinterpret_cast<AP_ItemRecvMessage*>(message);
+				// TODO: See if it's possible to get the location name
+				// TODO: Maybe ignore if the item is from archipelago?
+				if (itemReceiveMessage->sendPlayer.compare(apPlayerName) != 0)
+				{
+					popUpAPDataDeque.push_back(popUpAPData("", itemReceiveMessage->item, itemReceiveMessage->sendPlayer, true));
+				}
+			}
+			loggingCallback(LOG_SEVERITY_INFO, message->text);
 			AP_ClearLatestMessage();
 		} while (AP_IsMessagePending());
 	}
@@ -916,43 +959,43 @@ void renderImguiWindow(CInstance* Self)
 
 void slotDataEndGoalCallback(int slotData)
 {
-	loggingCallback("end goal: " + std::to_string(slotData));
+	loggingCallback(LOG_SEVERITY_INFO, "end goal: " + std::to_string(slotData));
 	endGoal = slotData;
 }
 
 void slotDataGrindyChecksCallback(int slotData)
 {
-	loggingCallback("grindy checks: " + std::to_string(slotData));
+	loggingCallback(LOG_SEVERITY_INFO, "grindy checks: " + std::to_string(slotData));
 	isGrindyChecksEnabled = slotData;
 }
 
 void slotDataStageEnabledCallback(int slotData)
 {
-	loggingCallback("stage enabled: " + std::to_string(slotData));
+	loggingCallback(LOG_SEVERITY_INFO, "stage enabled: " + std::to_string(slotData));
 	isStageEnabled = slotData;
 }
 
 void slotDataHardStageEnabledCallback(int slotData)
 {
-	loggingCallback("hard stage enabled: " + std::to_string(slotData));
+	loggingCallback(LOG_SEVERITY_INFO, "hard stage enabled: " + std::to_string(slotData));
 	isHardStageEnabled = slotData;
 }
 
 void slotDataEnableHoloHouseRandomizationCallback(int slotData)
 {
-	loggingCallback("Holo House randomization: " + std::to_string(slotData));
+	loggingCallback(LOG_SEVERITY_INFO, "Holo House randomization: " + std::to_string(slotData));
 	isHoloHouseRandomizationEnabled = slotData;
 }
 
 void slotDataEnableUniqueEnemyChecksCallback(int slotData)
 {
-	loggingCallback("Unique Enemy Check: " + std::to_string(slotData));
+	loggingCallback(LOG_SEVERITY_INFO, "Unique Enemy Check: " + std::to_string(slotData));
 	isUniqueEnemyCheckEnabled = slotData;
 }
 
 void slotDataHololiveMemberIncludeListCallback(std::string slotData)
 {
-	loggingCallback("Hololive Member Include List: " + slotData);
+	loggingCallback(LOG_SEVERITY_INFO, "Hololive Member Include List: " + slotData);
 	hololiveMemberIncludeList.clear();
 	nlohmann::json includeList = nlohmann::json::parse(slotData);
 	int arrLen = includeList.size();
@@ -964,25 +1007,25 @@ void slotDataHololiveMemberIncludeListCallback(std::string slotData)
 
 void slotDataHololiveMemberGoalCallback(int slotData)
 {
-	loggingCallback("Hololive Member Goal: " + std::to_string(slotData));
+	loggingCallback(LOG_SEVERITY_INFO, "Hololive Member Goal: " + std::to_string(slotData));
 	hololiveMemberGoal = slotData;
 }
 
 void slotDataAchievementGoalCallback(int slotData)
 {
-	loggingCallback("Achievement Goal: " + std::to_string(slotData));
+	loggingCallback(LOG_SEVERITY_INFO, "Achievement Goal: " + std::to_string(slotData));
 	achievementGoal = slotData;
 }
 
 void slotDataEnableLocationHintsCallback(int slotData)
 {
-	loggingCallback("Enable Location Hints: " + std::to_string(slotData));
+	loggingCallback(LOG_SEVERITY_INFO, "Enable Location Hints: " + std::to_string(slotData));
 	isLocationHintEnabled = slotData;
 }
 
 void slotDataAchievementLocationsCallback(std::string slotData)
 {
-	loggingCallback("Achievement Locations: " + slotData);
+	loggingCallback(LOG_SEVERITY_INFO, "Achievement Locations: " + slotData);
 	achievementLocationSet.clear();
 	nlohmann::json achievementLocationList = nlohmann::json::parse(slotData);
 	int arrLen = achievementLocationList.size();
@@ -994,19 +1037,19 @@ void slotDataAchievementLocationsCallback(std::string slotData)
 
 void slotDataShopPriceMultiplierCallback(int slotData)
 {
-	loggingCallback("Shop Price Multiplier: " + std::to_string(slotData));
+	loggingCallback(LOG_SEVERITY_INFO, "Shop Price Multiplier: " + std::to_string(slotData));
 	shopPriceMultiplier = slotData;
 }
 
 void slotDataEnableItemLevelLocationsCallback(int slotData)
 {
-	loggingCallback("Enable Item Level Locations: " + std::to_string(slotData));
+	loggingCallback(LOG_SEVERITY_INFO, "Enable Item Level Locations: " + std::to_string(slotData));
 	isItemLevelLocationsEnabled = slotData;
 }
 
 void slotDataEnableItemLevelCapsCallback(int slotData)
 {
-	loggingCallback("Enable Item Level Caps: " + std::to_string(slotData));
+	loggingCallback(LOG_SEVERITY_INFO, "Enable Item Level Caps: " + std::to_string(slotData));
 	isItemLevelCapsEnabled = slotData;
 }
 
@@ -1036,7 +1079,7 @@ void initArchipelago()
 	AP_RegisterSlotDataIntCallback("enable_item_level_locations", slotDataEnableItemLevelLocationsCallback);
 	AP_RegisterSlotDataIntCallback("enable_item_level_caps", slotDataEnableItemLevelCapsCallback);
 	
-	AP_SetLoggingCallback(loggingCallback);
+	AP_SetLoggingCallback(loggingCallbackWrapper);
 
 //	isConnecting = true;
 	AP_Start();

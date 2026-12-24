@@ -27,8 +27,12 @@ from typing import ClassVar
 class HoloCureSettings(settings.Group):
 	class EnableLocationHints(settings.Bool):
 		"""Enable to allow location hints to be freely viewable by the player"""
+	class HoloCureExePath(str):
+		"""Saved location for the holocure exe"""
 
 	enable_location_hints: typing.Union[EnableLocationHints, bool] = False
+	holocure_exe_path: HoloCureExePath = HoloCureExePath("")
+
 
 # The world class is the heart and soul of an apworld implementation.
 # It holds all the data and functions required to build the world and submit it to the multiworld generator.
