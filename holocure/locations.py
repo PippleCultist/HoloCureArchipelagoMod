@@ -605,7 +605,7 @@ item_levels = [
 
 for cur_item in item_levels:
 	for level in range(cur_item[1]):
-		location_data.append(LocationData(cur_item[2] + level, "Get Level " + str(level + 1) + " " + cur_item[0], "Stage", [], item_level_requirement(cur_item[0], level + 1)))
+		location_data.append(LocationData(cur_item[2] + level, "Get Level " + str(level + 1) + " " + cur_item[0], "Stage Item Level", [], item_level_requirement(cur_item[0], level + 1)))
 
 # Each Location instance must correctly report the "game" it belongs to.
 # To make this simple, it is common practice to subclass the basic Location class and override the "game" field.
@@ -628,6 +628,7 @@ def add_all_locations(world: HoloCureWorld, valid_locations: list[int]) -> None:
 	menu = world.get_region("Menu")
 	shop = world.get_region("Shop")
 
+	# TODO: Should probably just put these all in a map
 	menu_locations = {}
 	stage_locations = {}
 	stage_enemy_check_locations = {}
@@ -645,6 +646,7 @@ def add_all_locations(world: HoloCureWorld, valid_locations: list[int]) -> None:
 	stage3_hard_locations = {}
 	stage4_hard_locations = {}
 	timemode_locations = {}
+	stage_item_level_locations = {}
 
 	for cur_count in valid_locations:
 		cur_location_data = location_data[cur_count - 1]
@@ -683,6 +685,8 @@ def add_all_locations(world: HoloCureWorld, valid_locations: list[int]) -> None:
 			stage4_hard_locations[cur_location_name] = cur_location_data.location_id
 		elif cur_location_data.region_name == "Time Mode":
 			timemode_locations[cur_location_name] = cur_location_data.location_id
+		elif cur_location_data.region_name == "Stage Item Level":
+			stage_item_level_locations[cur_location_name] = cur_location_data.location_id
 
 	
 	if is_stage_enabled(world):
@@ -714,6 +718,8 @@ def add_all_locations(world: HoloCureWorld, valid_locations: list[int]) -> None:
 		if world.options.enable_unique_enemy_checks:
 			stage_enemy_check = world.get_region("StageEnemyCheck")
 			add_locations(world, stage_enemy_check, stage_enemy_check_locations)
+		if world.options.enable_item_level_locations:
+			add_locations(world, stage, stage_item_level_locations)
 
 	add_locations(world, menu, menu_locations)
 	if is_holo_house_enabled(world):
@@ -768,6 +774,8 @@ def create_regular_locations(world: HoloCureWorld) -> None:
 			continue
 		if (not is_stage_enabled(world) or not world.options.enable_unique_enemy_checks) and cur_location_data.region_name == "StageEnemyCheck":
 			continue
+		if (not is_stage_enabled(world) or not world.options.enable_item_level_locations) and cur_location_data.region_name == "Stage Item Level":
+			continue
 		if not is_holo_house_enabled(world):
 			if cur_location_data.region_name == "HoloHouse":
 				continue
@@ -796,7 +804,7 @@ def create_regular_locations(world: HoloCureWorld) -> None:
 		elif world.options.end_goal == EndGoal.option_stage_hard:
 			[goal_locations.append(cur_location.location_id) for cur_location in location_data if "Defeat the Boss of Stage" in cur_location.location_name and "(Hard)" in cur_location.location_name]
 			[world.achievement_locations.remove(cur_location) for cur_location in goal_locations if cur_location in world.achievement_locations]
-		
+
 		world.achievement_locations = world.random.sample(world.achievement_locations, max(0, min(len(world.achievement_locations), world.options.achievement_count - len(goal_locations))))
 		world.achievement_locations += goal_locations
 		if world.options.end_goal == EndGoal.option_achievement and len(world.achievement_locations) < world.options.achievement_goal:

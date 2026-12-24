@@ -7,6 +7,7 @@ from BaseClasses import Item, ItemClassification
 if TYPE_CHECKING:
 	from .world import HoloCureWorld
 
+from Options import OptionError
 from .options import EndGoal
 
 # Every item must have a unique integer ID associated with it.
@@ -912,6 +913,11 @@ def create_all_items(world: HoloCureWorld) -> None:
 	# Just calling len(world.get_locations()) would report an incorrect number, because of our *event locations*.
 	# What we actually want is the number of *unfilled* locations. Luckily, there is a helper method for this:
 	number_of_unfilled_locations = len(world.multiworld.get_unfilled_locations(world.player))
+
+	# TODO: See if there's a better way than this
+	#if not getattr(world.multiworld, "generation_is_fake", False):
+	#	if number_of_items > len(world.valid_locations):
+	#		raise OptionError('More items than valid locations')
 
 	# Now, we just subtract the number of items from the number of locations to get the number of empty item slots.
 	needed_number_of_filler_items = number_of_unfilled_locations - number_of_items

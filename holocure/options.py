@@ -196,7 +196,7 @@ class AchievementExcludeList(OptionSet):
 	"Level up 5 times in a row in one second", "Complete the Armory", "Watch the credits to the end",
 	"Get 100% crit chance in a single run", "Achieve 1m+ score in a single run", "Watch the TV for 10 seconds",
 	"Don't take any damage for 5 minutes", "Go to Holo House", "Annoy another member", "Harvest a plant", "Catch a Shiny fish",
-	"Steal a fish from another Holo member", "Cook a dish", "Get 10 combos in the fishing minigame", "Get 50 combos in the fishing minigame"
+	"Steal a fish from another Holo member", "Cook a dish", "Get 10 combos in the fishing minigame", "Get 50 combos in the fishing minigame",
 	"Catch at least one of every kind of fish", "Harvest at least one of every kind of crop", "Level a worker to their maximum level", "Get Manager Level 4",
 	"Retire a Worker", "Collect 100,000 HoloCoins from workers at once", "Huh?", "Clear a stage with no items",
 	"Use the Golden Hammer", "Clear stage mode without having any Character Skills (Fandom off)", "Choose the Haste Stat Up option 10 times when leveling up",
