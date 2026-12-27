@@ -299,6 +299,13 @@ class EnableStartWithSpecial(DefaultOnToggle):
 
 	display_name = "Enable Start With Special"
 
+class EnableSkillMainWeaponSpecialRandomization(Toggle):
+	"""
+	If enabled, this will randomize the skills, main weapon, and specials of all characters
+	"""
+
+	display_name = "(MAY CRASH) Enable Skill, Main Weapon, and Special randomization"
+
 # We must now define a dataclass inheriting from PerGameCommonOptions that we put all our options in.
 # This is in the format "option_name_in_snake_case: OptionClassName".
 @dataclass
@@ -325,6 +332,7 @@ class HoloCureOptions(PerGameCommonOptions):
 	enable_item_level_locations: EnableItemLevelLocations
 	enable_item_level_caps: EnableItemLevelCaps
 	enable_start_with_special: EnableStartWithSpecial
+	enable_skill_main_weapon_special_randomization: EnableSkillMainWeaponSpecialRandomization
 
 
 # If we want to group our options by similar type, we can do so as well. This looks nice on the website.
@@ -333,7 +341,7 @@ option_groups = [
 		"Gameplay Options",
 		[EndGoal, GrindyChecks, EnableStage, EnableHoloHouseRandomization, EnableUniqueEnemyChecks, HololiveMemberIncludeList, HololiveMemberExcludeList, HololiveMemberGoal, AchievementGoal,
 		ItemPoolHololiveMemberCount, StartingHololiveMemberCount, StartingWeaponCount, StartingItemCount, EnableEasierStart, AchievementCount, AllowStageClearRandomization, ShopPriceMultiplier,
-		AchievementExcludeList, EnableItemLevelLocations, EnableItemLevelCaps, EnableStartWithSpecial],
+		AchievementExcludeList, EnableItemLevelLocations, EnableItemLevelCaps, EnableStartWithSpecial, EnableSkillMainWeaponSpecialRandomization],
 	),
 ]
 

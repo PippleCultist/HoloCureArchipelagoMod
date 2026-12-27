@@ -17,3 +17,4 @@ void StageManagerStepAfter(std::tuple<CInstance*, CInstance*, CCode*, int, RValu
 void PlayerManagerDraw64Before(std::tuple<CInstance*, CInstance*, CCode*, int, RValue*>& Args);
 void PlayerManagerDraw64After(std::tuple<CInstance*, CInstance*, CCode*, int, RValue*>& Args);
 void AchievementsStepBefore(std::tuple<CInstance*, CInstance*, CCode*, int, RValue*>& Args);
+void CharacterDataCreateAfter(std::tuple<CInstance*, CInstance*, CCode*, int, RValue*>& Args);

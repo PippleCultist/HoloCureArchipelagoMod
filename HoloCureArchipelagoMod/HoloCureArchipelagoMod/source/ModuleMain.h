@@ -3,7 +3,7 @@
 #include <YYToolkit/YYTK_Shared.hpp>
 #include <CallbackManager/CallbackManagerInterface.h>
 
-#define VERSION_NUM "v0.2.8"
+#define VERSION_NUM "v0.2.9"
 #define MODNAME "Holocure Archipelago Mod " VERSION_NUM
 
 #define SOME_ENUM(DO) \
@@ -138,6 +138,14 @@
 	DO(playerName) \
 	DO(isSending) \
 	DO(achievementIcon) \
+	DO(weaponLimit) \
+	DO(itemLimit) \
+	DO(newWeaponsContainer) \
+	DO(numberOfOwnedWeapons) \
+	DO(newItemsContainer) \
+	DO(numberOfOwnedItems) \
+	DO(haatoMode) \
+	DO(sprites) \
 	DO(paused)
 
 #define MAKE_ENUM(VAR) GML_ ## VAR,

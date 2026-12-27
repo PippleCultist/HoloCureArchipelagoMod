@@ -2,8 +2,7 @@
 #include "ModuleMain.h"
 #include <Aurie/shared.hpp>
 #include <YYToolkit/YYTK_Shared.hpp>
-
-enum locationIndexEnum;
+#include "Constants.h"
 
 struct logData
 {
@@ -35,9 +34,31 @@ struct popUpAPData
 	}
 };
 
+struct charRandoData
+{
+	itemIndexEnum mainWeaponChar;
+	itemIndexEnum skillCharArr[3];
+	itemIndexEnum specialChar;
+	charRandoData() : mainWeaponChar(itemIndexEnum_HoloHouse), specialChar(itemIndexEnum_HoloHouse)
+	{
+		skillCharArr[0] = itemIndexEnum_HoloHouse;
+		skillCharArr[1] = itemIndexEnum_HoloHouse;
+		skillCharArr[2] = itemIndexEnum_HoloHouse;
+	}
+
+	charRandoData(itemIndexEnum mainWeaponChar, itemIndexEnum skillOneChar, itemIndexEnum skillTwoChar, itemIndexEnum skillThreeChar, itemIndexEnum specialChar) :
+		mainWeaponChar(mainWeaponChar), specialChar(specialChar)
+	{
+		skillCharArr[0] = skillOneChar;
+		skillCharArr[1] = skillTwoChar;
+		skillCharArr[2] = skillThreeChar;
+	}
+};
+
 void sendAPCheck(CInstance* Self, locationIndexEnum sendLocationIndex);
 void loggingCallback(AurieLogSeverity logLevel, std::string logMessage);
 
+bool isValidLocation(locationIndexEnum sendLocationIndex);
 bool CreateDeviceD3D(HWND hWnd);
 void CleanupDeviceD3D();
 void CreateRenderTarget();

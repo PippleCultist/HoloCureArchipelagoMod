@@ -97,6 +97,7 @@ class HoloCureWorld(World):
 			slot_data: dict[str, Any] = re_gen_passthrough[self.game]
 
 			self.achievement_locations = slot_data["achievement_locations"]
+			self.skill_main_weapon_special_mapping = slot_data["skill_main_weapon_special_mapping"]
 			self.options.end_goal.value = slot_data["end_goal"]
 			self.options.grindy_checks.value = slot_data["grindy_checks"]
 			self.options.enable_stage.value = slot_data["enable_stage"]
@@ -110,6 +111,7 @@ class HoloCureWorld(World):
 			self.options.shop_price_multiplier.value = slot_data["shop_price_multiplier"]
 			self.options.enable_item_level_locations.value = slot_data["enable_item_level_locations"]
 			self.options.enable_item_level_caps.value = slot_data["enable_item_level_caps"]
+			self.options.enable_skill_main_weapon_special_randomization.value = slot_data["enable_skill_main_weapon_special_randomization"]
 
 
 		logger = logging.getLogger()
@@ -153,10 +155,156 @@ class HoloCureWorld(World):
 	"Nakiri Ayame", "Minato Aqua", "Moona Hoshinova", "Airani Iofifteen", "Ayunda Risu", "Kureiji Ollie", "Pavolia Reine",
 	"Anya Melfissa", "Kobo Kanaeru", "Kaela Kovalskia", "Vestia Zeta", "Usada Pekora", "Shirogane Noel", "Shiranui Flare",
 	"Houshou Marine", "Kiryu Coco", "Amane Kanata", "Tsunomaki Watame", "Tokoyami Towa", "Himemori Luna"]
+			# TODO: Figure out how it should interact with excluded characters
+			self.skill_main_weapon_special_mapping = []
+			if self.options.enable_skill_main_weapon_special_randomization:
+				main_weapon_list = self.random.sample(range(len(char_list)), len(char_list))
+				available_skill_list = [i for i in range(len(char_list) * 3)]
+				#skill_list_unused_pos = range(len(char_list) * 3)
+				skill_list = [-1] * len(char_list * 3)
+				unused_summon_list = [i for i in range(len(char_list))]
+				# Deez crashes if it's not with its main weapon
+				# Deez = Risu (30 * 3) + 1
+				deez_skill_index = (30 * 3) + 1
+				risu_main_weapon_index = main_weapon_list.index(30)
+				skill_list[risu_main_weapon_index * 3 + 1] = deez_skill_index
+				#skill_list_unused_pos.remove(risu_main_weapon_index * 3 + 1)
+				available_skill_list.remove(deez_skill_index)
+				# Probably needs to be with its main weapon
+				# Devil's Familiar = Towa (44 * 3) + 1
+				bibi_skill_index = (44 * 3) + 1
+				towa_main_weapon_index = main_weapon_list.index(44)
+				skill_list[towa_main_weapon_index * 3] = bibi_skill_index
+				#skill_list_unused_pos.remove(towa_main_weapon_index * 3)
+				available_skill_list.remove(bibi_skill_index)
+				unused_summon_list.remove(towa_main_weapon_index)
+				# Korone Brainwash crashes if it's not with its main weapon
+				# YubiYubi = Korone (14 * 3) + 2
+				korone_skill_index = (14 * 3) + 2
+				korone_main_weapon_index = main_weapon_list.index(14)
+				skill_list[korone_main_weapon_index * 3 + 1] = korone_skill_index
+				#skill_list_unused_pos.remove(korone_main_weapon_index * 3 + 1)
+				available_skill_list.remove(korone_skill_index)
+				# DLC = Risu (30 * 3) + 0
+				dlc_skill_index = (30 * 3) + 0
+				risu_main_weapon_index = main_weapon_list.index(30)
+				skill_list[risu_main_weapon_index * 3] = dlc_skill_index
+				#skill_list_unused_pos.remove(risu_main_weapon_index * 3)
+				available_skill_list.remove(dlc_skill_index)
+				unused_summon_list.remove(risu_main_weapon_index)
+				# Lust = Marine (39 * 3) + 0
+				lust_skill_index = (39 * 3) + 0
+				marine_char_index = 39
+				if skill_list[marine_char_index * 3 + 1] == -1:
+					skill_list[marine_char_index * 3 + 1] = lust_skill_index
+				else:
+					skill_list[marine_char_index * 3 + 2] = lust_skill_index
+
+				#skill_list_unused_pos.remove(marine_char_index * 3 + 1)
+				available_skill_list.remove(lust_skill_index)
+
+				# Need to make sure you can't have more than 1 summon skill to prevent crashes
+				# Ankimo = Sora (15 * 3) + 0
+				ankimo_skill_index = (15 * 3) + 0
+				ankimo_char_index = self.random.sample(unused_summon_list, 1)[0]
+				skill_list[ankimo_char_index * 3] = ankimo_skill_index
+				#skill_list_unused_pos.remove(ankimo_char_index * 3)
+				available_skill_list.remove(ankimo_skill_index)
+				unused_summon_list.remove(ankimo_char_index)
+
+				# Bubba = Ame (0 * 3) + 0
+				bubba_skill_index = (0 * 3) + 0
+				bubba_char_index = self.random.sample(unused_summon_list, 1)[0]
+				skill_list[bubba_char_index * 3] = bubba_skill_index
+				#skill_list_unused_pos.remove(bubba_char_index * 3)
+				available_skill_list.remove(bubba_skill_index)
+				unused_summon_list.remove(bubba_char_index)
+
+				# Friend = Mumei (8 * 3) + 1
+				friend_skill_index = (8 * 3) + 1
+				friend_char_index = self.random.sample(unused_summon_list, 1)[0]
+				skill_list[friend_char_index * 3] = friend_skill_index
+				#skill_list_unused_pos.remove(friend_char_index * 3)
+				available_skill_list.remove(friend_skill_index)
+				unused_summon_list.remove(friend_char_index)
+
+				# Magic Garlic = Shion (26 * 3) + 2
+				garlic_skill_index = (26 * 3) + 2
+				garlic_char_index = self.random.sample(unused_summon_list, 1)[0]
+				skill_list[garlic_char_index * 3] = garlic_skill_index
+				#skill_list_unused_pos.remove(garlic_char_index * 3)
+				available_skill_list.remove(garlic_skill_index)
+				unused_summon_list.remove(garlic_char_index)
+
+				# The Ancient One = Ina (2 * 3) + 1
+				ancient_one_skill_index = (2 * 3) + 1
+				ancient_one_char_index = self.random.sample(unused_summon_list, 1)[0]
+				skill_list[ancient_one_char_index * 3] = ancient_one_skill_index
+				#skill_list_unused_pos.remove(ancient_one_char_index * 3)
+				available_skill_list.remove(ancient_one_skill_index)
+				unused_summon_list.remove(ancient_one_char_index)
+
+
+				available_skill_list = self.random.sample(available_skill_list, len(available_skill_list))
+				
+				pos = 0
+				for i in range(len(available_skill_list)):
+					while skill_list[pos] != -1:
+						pos += 1
+					skill_list[pos] = available_skill_list[i]
+					pos += 1
+
+				available_special_list = [i for i in range(len(char_list))]
+				special_list = [-1] * len(char_list)
+
+				# Calli special crashes if it's not with its main weapon
+				calli_char_index = 4
+				calli_main_weapon_index = main_weapon_list.index(calli_char_index)
+				special_list[calli_main_weapon_index] = calli_char_index
+				available_special_list.remove(calli_char_index)
+				# Ame special crashes if it's not with its main weapon
+				ame_char_index = 0
+				ame_main_weapon_index = main_weapon_list.index(ame_char_index)
+				special_list[ame_main_weapon_index] = ame_char_index
+				available_special_list.remove(ame_char_index)
+				# Ayame special crashes if it's not with its main weapon
+				ayame_char_index = 27
+				ayame_main_weapon_index = main_weapon_list.index(ayame_char_index)
+				special_list[ayame_main_weapon_index] = ayame_char_index
+				available_special_list.remove(ayame_char_index)
+				# Haato special crashes if it's not with its main weapon
+				haato_char_index = 20
+				haato_main_weapon_index = main_weapon_list.index(haato_char_index)
+				special_list[haato_main_weapon_index] = haato_char_index
+				available_special_list.remove(haato_char_index)
+				# Korone special crashes if it's not with its main weapon
+				korone_char_index = 14
+				korone_main_weapon_index = main_weapon_list.index(korone_char_index)
+				special_list[korone_main_weapon_index] = korone_char_index
+				available_special_list.remove(korone_char_index)
+
+				available_special_list = self.random.sample(available_special_list, len(available_special_list))
+				pos = 0
+				for i in range(len(available_special_list)):
+					while special_list[pos] != -1:
+						pos += 1
+					special_list[pos] = available_special_list[i]
+					pos += 1
+
+				for i in range(len(char_list)):
+					char_data = {}
+					char_data["main_weapon"] = main_weapon_list[i]
+					char_data["skill_one"] = skill_list[i * 3]
+					char_data["skill_two"] = skill_list[i * 3 + 1]
+					char_data["skill_three"] = skill_list[i * 3 + 2]
+					char_data["special"] = special_list[i]
+					self.skill_main_weapon_special_mapping.append(char_data)
+
 			[char_list.remove(curChar) for curChar in self.options.hololive_member_include_list.value]
 			[char_list.remove(curChar) for curChar in self.options.hololive_member_exclude_list.value if curChar not in self.options.hololive_member_include_list.value]
 			random_char_list = self.random.sample(char_list, min(len(char_list), max(0, self.options.item_pool_hololive_member_count - len(self.options.hololive_member_include_list.value))))
 			[self.options.hololive_member_include_list.value.add(curChar) for curChar in random_char_list]
+
 
 	# Our world class must have certain functions ("steps") that get called during generation.
 	# The main ones are: create_regions, set_rules, create_items.
@@ -191,9 +339,10 @@ class HoloCureWorld(World):
 		# If you need access to the player's chosen options on the client side, there is a helper for that.
 		slot_data_dict = self.options.as_dict(
 			"end_goal", "grindy_checks", "enable_stage", "enable_holo_house_randomization", "enable_unique_enemy_checks", "hololive_member_include_list", "hololive_member_goal", "achievement_goal",
-			"allow_stage_clear_randomization", "shop_price_multiplier", "enable_item_level_locations", "enable_item_level_caps"
+			"allow_stage_clear_randomization", "shop_price_multiplier", "enable_item_level_locations", "enable_item_level_caps", "enable_skill_main_weapon_special_randomization"
 		)
 		settings: HoloCureSettings = get_settings().holocure_options
 		slot_data_dict["enable_location_hints"] = settings["enable_location_hints"]
 		slot_data_dict["achievement_locations"] = self.achievement_locations
+		slot_data_dict["skill_main_weapon_special_mapping"] = self.skill_main_weapon_special_mapping
 		return slot_data_dict

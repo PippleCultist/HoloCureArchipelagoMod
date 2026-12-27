@@ -55,10 +55,12 @@ int endGoal = -1;
 int shopPriceMultiplier = -1;
 bool isItemLevelLocationsEnabled = false;
 bool isItemLevelCapsEnabled = false;
+bool isSkillMainWeaponSpecialRandomizationEnabled = false;
 
 std::unordered_set<locationIndexEnum> serverObtainedLocationSet;
 std::unordered_set<std::string> hololiveMemberIncludeList;
 std::unordered_set<int> achievementLocationSet;
+std::vector<charRandoData> skillMainWeaponSpecialMapping;
 
 std::deque<popUpAPData> popUpAPDataDeque;
 
@@ -373,27 +375,27 @@ void handleGameplayMenu(CInstance* Self)
 	ImGui::End();
 }
 
-void sendAPCheck(CInstance* Self, locationIndexEnum sendLocationIndex)
+bool isValidLocation(locationIndexEnum sendLocationIndex)
 {
 	if (!isGrindyChecksEnabled && grindyLocations.contains(sendLocationIndex))
 	{
-		return;
+		return false;
 	}
 	if (!isStageEnabled && (endGoal != goalIndexEnum_BeatAllNormalStages && endGoal != goalIndexEnum_BeatAllHardStages) && (stageLocations.contains(sendLocationIndex) || enemyCheckLocations.contains(sendLocationIndex)))
 	{
-		return;
+		return false;
 	}
 	if (!isHoloHouseRandomizationEnabled && holoHouseRandomizationLocations.contains(sendLocationIndex))
 	{
-		return;
+		return false;
 	}
 	if (!isUniqueEnemyCheckEnabled && enemyCheckLocations.contains(sendLocationIndex))
 	{
-		return;
+		return false;
 	}
 	if (!isItemLevelLocationsEnabled && progressiveItemLevelLocations.contains(sendLocationIndex))
 	{
-		return;
+		return false;
 	}
 	if (!hololiveMemberIncludeList.empty() && hololiveMemberIncludeList.size() != 47 && locationToCharacterNameMap.contains(sendLocationIndex))
 	{
@@ -409,10 +411,21 @@ void sendAPCheck(CInstance* Self, locationIndexEnum sendLocationIndex)
 
 		if (!isInIncludeList)
 		{
-			return;
+			return false;
 		}
 	}
 	if (sendLocationIndex >= locationIndexEnum_AmeliaWastonStageClear && sendLocationIndex <= locationIndexEnum_GetSomeHelp && !achievementLocationSet.contains(sendLocationIndex))
+	{
+		return false;
+	}
+	return true;
+}
+
+std::unordered_set<locationIndexEnum> hasShownPopUpSet;
+
+void sendAPCheck(CInstance* Self, locationIndexEnum sendLocationIndex)
+{
+	if (!isValidLocation(sendLocationIndex))
 	{
 		return;
 	}
@@ -442,11 +455,15 @@ void sendAPCheck(CInstance* Self, locationIndexEnum sendLocationIndex)
 	loggingCallback(LOG_SEVERITY_DEBUG, std::format("Sending location {}", static_cast<int>(sendLocationIndex)));
 	AP_SendItem(sendLocationIndex);
 
-	auto find = locationItemHintMap.find(sendLocationIndex);
-
-	if (find != locationItemHintMap.end())
+	if (!hasShownPopUpSet.contains(sendLocationIndex))
 	{
-		popUpAPDataDeque.push_back(popUpAPData(find->second.locationName, find->second.itemName, find->second.playerName, false));
+		auto find = locationItemHintMap.find(sendLocationIndex);
+
+		if (find != locationItemHintMap.end())
+		{
+			popUpAPDataDeque.push_back(popUpAPData(find->second.locationName, find->second.itemName, find->second.playerName, false));
+			hasShownPopUpSet.insert(sendLocationIndex);
+		}
 	}
 }
 
@@ -455,6 +472,7 @@ bool isLocationHint = false;
 bool isProgressionItem = false;
 bool isUsefulItem = false;
 bool isTrapItem = false;
+bool isShowingCompletedLocations = true;
 bool isOnlyShowGoal = false;
 int enhancementLevel = 0;
 bool isFandomEnabled = true;
@@ -497,6 +515,7 @@ void handleArchipelagoMenu(CInstance* Self)
 			}
 			ImGui::EndCombo();
 		}
+		ImGui::Checkbox("Show Completed Locations", &isShowingCompletedLocations);
 		ImGui::Checkbox("Only Show Goal Locations", &isOnlyShowGoal);
 		int itemBitFlag = (isProgressionItem ? 0b1 : 0) | (isUsefulItem ? 0b10 : 0) | (isTrapItem ? 0b100 : 0);
 		// TODO: Try to figure out a way to not need an extra loop for this. Maybe precalculate it somewhere?
@@ -504,44 +523,7 @@ void handleArchipelagoMenu(CInstance* Self)
 		int count = 0;
 		for (auto& locationPair : locationToNameMap)
 		{
-			if (!isGrindyChecksEnabled && grindyLocations.contains(locationPair.first))
-			{
-				continue;
-			}
-			if (!isStageEnabled && (endGoal != goalIndexEnum_BeatAllNormalStages && endGoal != goalIndexEnum_BeatAllHardStages) && (stageLocations.contains(locationPair.first) || enemyCheckLocations.contains(locationPair.first)))
-			{
-				continue;
-			}
-			if (!isHoloHouseRandomizationEnabled && holoHouseRandomizationLocations.contains(locationPair.first))
-			{
-				continue;
-			}
-			if (!isUniqueEnemyCheckEnabled && enemyCheckLocations.contains(locationPair.first))
-			{
-				continue;
-			}
-			if (!isItemLevelLocationsEnabled && progressiveItemLevelLocations.contains(locationPair.first))
-			{
-				continue;
-			}
-			if (!hololiveMemberIncludeList.empty() && hololiveMemberIncludeList.size() != 47 && locationToCharacterNameMap.contains(locationPair.first))
-			{
-				bool isInWhiteList = false;
-				for (auto& curCharName : locationToCharacterNameMap[locationPair.first])
-				{
-					if (hololiveMemberIncludeList.contains(curCharName))
-					{
-						isInWhiteList = true;
-						break;
-					}
-				}
-
-				if (!isInWhiteList)
-				{
-					continue;
-				}
-			}
-			if (locationPair.first >= locationIndexEnum_AmeliaWastonStageClear && locationPair.first <= locationIndexEnum_GetSomeHelp && !achievementLocationSet.contains(locationPair.first))
+			if (!isValidLocation(locationPair.first))
 			{
 				continue;
 			}
@@ -567,27 +549,7 @@ void handleArchipelagoMenu(CInstance* Self)
 			int curRow = 0;
 			for (auto& locationPair : locationToNameMap)
 			{
-				if (!isGrindyChecksEnabled && grindyLocations.contains(locationPair.first))
-				{
-					continue;
-				}
-				if (!isStageEnabled && (endGoal != goalIndexEnum_BeatAllNormalStages && endGoal != goalIndexEnum_BeatAllHardStages) && (stageLocations.contains(locationPair.first) || enemyCheckLocations.contains(locationPair.first)))
-				{
-					continue;
-				}
-				if (!isHoloHouseRandomizationEnabled && holoHouseRandomizationLocations.contains(locationPair.first))
-				{
-					continue;
-				}
-				if (!isUniqueEnemyCheckEnabled && enemyCheckLocations.contains(locationPair.first))
-				{
-					continue;
-				}
-				if (!isItemLevelLocationsEnabled && progressiveItemLevelLocations.contains(locationPair.first))
-				{
-					continue;
-				}
-				if (locationPair.first >= locationIndexEnum_AmeliaWastonStageClear && locationPair.first <= locationIndexEnum_GetSomeHelp && !achievementLocationSet.contains(locationPair.first))
+				if (!isValidLocation(locationPair.first))
 				{
 					continue;
 				}
@@ -607,28 +569,15 @@ void handleArchipelagoMenu(CInstance* Self)
 				{
 					continue;
 				}
-				if (!hololiveMemberIncludeList.empty() && hololiveMemberIncludeList.size() != 47 && locationToCharacterNameMap.contains(locationPair.first))
-				{
-					bool isInWhiteList = false;
-					for (auto& curCharName : locationToCharacterNameMap[locationPair.first])
-					{
-						if (hololiveMemberIncludeList.contains(curCharName))
-						{
-							isInWhiteList = true;
-							break;
-						}
-					}
-
-					if (!isInWhiteList)
-					{
-						continue;
-					}
-				}
 				if (isLocationHintEnabled && !locationItemHintMap.empty() && (locationItemHintMap[locationPair.first].flags & itemBitFlag) != itemBitFlag)
 				{
 					continue;
 				}
 				if (endGoal != -1 && isOnlyShowGoal && !goalIndexToLocationListMap[static_cast<goalIndexEnum>(endGoal)].contains(locationPair.first))
+				{
+					continue;
+				}
+				if (!isShowingCompletedLocations && obtainedLocationSet.contains(locationPair.first))
 				{
 					continue;
 				}
@@ -1053,6 +1002,30 @@ void slotDataEnableItemLevelCapsCallback(int slotData)
 	isItemLevelCapsEnabled = slotData;
 }
 
+void slotDataEnableSkillMainWeaponSpecialRandomizationCallback(int slotData)
+{
+	loggingCallback(LOG_SEVERITY_INFO, "Enable Skill, Main Weapon, Special Randomization: " + std::to_string(slotData));
+	isSkillMainWeaponSpecialRandomizationEnabled = slotData;
+}
+
+void slotDataSkillMainWeaponSpecialCallback(std::string slotData)
+{
+	loggingCallback(LOG_SEVERITY_INFO, "Skill, Main Weapon, Special Randomization Mapping: " + slotData);
+	skillMainWeaponSpecialMapping.clear();
+	nlohmann::json curJSON = nlohmann::json::parse(slotData);
+	int len = curJSON.size();
+	for (int i = 0; i < len; i++)
+	{
+		nlohmann::json curCharData = curJSON[i];
+		itemIndexEnum curMainWeapon = curCharData["main_weapon"].get<itemIndexEnum>();
+		itemIndexEnum curSkillOne = curCharData["skill_one"].get<itemIndexEnum>();
+		itemIndexEnum curSkillTwo = curCharData["skill_two"].get<itemIndexEnum>();
+		itemIndexEnum curSkillThree = curCharData["skill_three"].get<itemIndexEnum>();
+		itemIndexEnum curSpecial = curCharData["special"].get<itemIndexEnum>();
+		skillMainWeaponSpecialMapping.push_back(charRandoData(curMainWeapon, curSkillOne, curSkillTwo, curSkillThree, curSpecial));
+	}
+}
+
 void initArchipelago()
 {
 	AP_Shutdown();
@@ -1078,6 +1051,8 @@ void initArchipelago()
 	AP_RegisterSlotDataIntCallback("shop_price_multiplier", slotDataShopPriceMultiplierCallback);
 	AP_RegisterSlotDataIntCallback("enable_item_level_locations", slotDataEnableItemLevelLocationsCallback);
 	AP_RegisterSlotDataIntCallback("enable_item_level_caps", slotDataEnableItemLevelCapsCallback);
+	AP_RegisterSlotDataIntCallback("enable_skill_main_weapon_special_randomization", slotDataEnableSkillMainWeaponSpecialRandomizationCallback);
+	AP_RegisterSlotDataRawCallback("skill_main_weapon_special_mapping", slotDataSkillMainWeaponSpecialCallback);
 	
 	AP_SetLoggingCallback(loggingCallbackWrapper);
 

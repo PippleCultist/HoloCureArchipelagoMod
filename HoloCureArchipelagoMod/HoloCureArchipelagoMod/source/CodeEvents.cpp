@@ -31,6 +31,7 @@ extern std::unordered_map<std::string, itemIndexEnum> IDToProgressiveItemMap;
 extern std::deque<popUpAPData> popUpAPDataDeque;
 extern std::unordered_map<std::string, std::string> itemNameToAssetIndexNameMap;
 extern std::unordered_map<std::string, int> assetIndexNameToIndexMap;
+extern std::vector<charRandoData> skillMainWeaponSpecialMapping;
 
 extern std::string apPlayerName;
 extern bool newConnectSendChecks;
@@ -47,6 +48,24 @@ extern bool enableDebugLogs;
 extern std::string curSaveName;
 extern int shopPriceMultiplier;
 extern bool isItemLevelCapsEnabled;
+extern bool isItemLevelLocationsEnabled;
+extern bool isSkillMainWeaponSpecialRandomizationEnabled;
+
+struct charRandoDataStruct
+{
+	RValue attackID;
+	int attackIcon;
+	RValue attack;
+	RValue attackDesc;
+	int specIcon;
+	RValue specID;
+	int specCD;
+	RValue specName;
+	RValue specDesc;
+	std::string skillArr[3];
+	RValue onCreate;
+	RValue sprites;
+};
 
 std::random_device rd;
 std::default_random_engine randomGenerator(rd());
@@ -88,40 +107,7 @@ void InputManagerStepBefore(std::tuple<CInstance*, CInstance*, CCode*, int, RVal
 
 				for (auto& locationPair : locationToNameMap)
 				{
-					if (!isGrindyChecksEnabled && grindyLocations.contains(locationPair.first))
-					{
-						continue;
-					}
-					if (!isStageEnabled && (endGoal != goalIndexEnum_BeatAllNormalStages && endGoal != goalIndexEnum_BeatAllHardStages) && (stageLocations.contains(locationPair.first) || enemyCheckLocations.contains(locationPair.first)))
-					{
-						continue;
-					}
-					if (!isHoloHouseRandomizationEnabled && holoHouseRandomizationLocations.contains(locationPair.first))
-					{
-						continue;
-					}
-					if (!isUniqueEnemyCheckEnabled && enemyCheckLocations.contains(locationPair.first))
-					{
-						continue;
-					}
-					if (!hololiveMemberIncludeList.empty() && hololiveMemberIncludeList.size() != 47 && locationToCharacterNameMap.contains(locationPair.first))
-					{
-						bool isInIncludeList = false;
-						for (auto& curCharName : locationToCharacterNameMap[locationPair.first])
-						{
-							if (hololiveMemberIncludeList.contains(curCharName))
-							{
-								isInIncludeList = true;
-								break;
-							}
-						}
-
-						if (!isInIncludeList)
-						{
-							continue;
-						}
-					}
-					if (locationPair.first >= locationIndexEnum_AmeliaWastonStageClear && locationPair.first <= locationIndexEnum_GetSomeHelp && !achievementLocationSet.contains(locationPair.first))
+					if (!isValidLocation(locationPair.first))
 					{
 						continue;
 					}
@@ -868,5 +854,81 @@ void AchievementsStepBefore(std::tuple<CInstance*, CInstance*, CCode*, int, RVal
 		
 		g_ModuleInterface->CallBuiltin("array_push", { achievementPopUps, popUpStruct });
 		popUpAPDataDeque.pop_front();
+	}
+}
+
+void CharacterDataCreateAfter(std::tuple<CInstance*, CInstance*, CCode*, int, RValue*>& Args)
+{
+	if (isSkillMainWeaponSpecialRandomizationEnabled)
+	{
+		RValue characterData = g_ModuleInterface->CallBuiltin("variable_global_get", { "characterData" });
+		RValue characterList = g_ModuleInterface->CallBuiltin("variable_global_get", { "characterList" });
+		std::vector<charRandoDataStruct> charRandoDataList;
+		for (int i = 0; i < skillMainWeaponSpecialMapping.size(); i++)
+		{
+			charRandoDataStruct curCharRandoData;
+			RValue charNameForMainWeapon = characterList[skillMainWeaponSpecialMapping[i].mainWeaponChar];
+			RValue mainWeaponCharData = g_ModuleInterface->CallBuiltin("ds_map_find_value", { characterData, charNameForMainWeapon });
+			curCharRandoData.attackID = getInstanceVariable(mainWeaponCharData, GML_attackID);
+			curCharRandoData.attackIcon = getInstanceVariable(mainWeaponCharData, GML_attackIcon).ToInt32();
+			curCharRandoData.attack = getInstanceVariable(mainWeaponCharData, GML_attack);
+			curCharRandoData.attackDesc = getInstanceVariable(mainWeaponCharData, GML_attackDesc);
+			curCharRandoData.onCreate = getInstanceVariable(mainWeaponCharData, GML_onCreate);
+
+			RValue charNameForSpecial = characterList[skillMainWeaponSpecialMapping[i].specialChar];
+			RValue specialCharData = g_ModuleInterface->CallBuiltin("ds_map_find_value", { characterData, charNameForSpecial });
+			curCharRandoData.specID = getInstanceVariable(specialCharData, GML_specID);
+			curCharRandoData.specIcon = getInstanceVariable(specialCharData, GML_specIcon).ToInt32();
+			curCharRandoData.specCD = getInstanceVariable(specialCharData, GML_specCD).ToInt32();
+			curCharRandoData.specName = getInstanceVariable(specialCharData, GML_specName);
+			curCharRandoData.specDesc = getInstanceVariable(specialCharData, GML_specDesc);
+			curCharRandoData.sprites = getInstanceVariable(specialCharData, GML_sprites);
+
+			for (int j = 0; j < 3; j++)
+			{
+				RValue charNameForSkill = characterList[skillMainWeaponSpecialMapping[i].skillCharArr[j] / 3];
+				RValue skillCharData = g_ModuleInterface->CallBuiltin("ds_map_find_value", { characterData, charNameForSkill });
+				RValue skillArr = g_ModuleInterface->CallBuiltin("variable_struct_get_names", { getInstanceVariable(skillCharData, GML_perks) });
+				std::vector<std::string> skillArrNames;
+				for (int k = 0; k < 3; k++)
+				{
+					skillArrNames.push_back(skillArr[k].ToString());
+				}
+				std::sort(skillArrNames.begin(), skillArrNames.end());
+				curCharRandoData.skillArr[j] = skillArrNames[skillMainWeaponSpecialMapping[i].skillCharArr[j] % 3];
+			}
+			charRandoDataList.push_back(curCharRandoData);
+		}
+
+		for (int i = 0; i < charRandoDataList.size(); i++)
+		{
+			RValue curChar = g_ModuleInterface->CallBuiltin("ds_map_find_value", { characterData, characterList[i] });
+			setInstanceVariable(curChar, GML_attackID, charRandoDataList[i].attackID);
+			setInstanceVariable(curChar, GML_attackIcon, charRandoDataList[i].attackIcon);
+			setInstanceVariable(curChar, GML_attack, charRandoDataList[i].attack);
+			setInstanceVariable(curChar, GML_attackDesc, charRandoDataList[i].attackDesc);
+			setInstanceVariable(curChar, GML_specID, charRandoDataList[i].specID);
+			setInstanceVariable(curChar, GML_specIcon, charRandoDataList[i].specIcon);
+			setInstanceVariable(curChar, GML_specCD, charRandoDataList[i].specCD);
+			setInstanceVariable(curChar, GML_specName, charRandoDataList[i].specName);
+			setInstanceVariable(curChar, GML_specDesc, charRandoDataList[i].specDesc);
+			if (!charRandoDataList[i].onCreate.IsUndefined())
+			{
+				setInstanceVariable(curChar, GML_onCreate, charRandoDataList[i].onCreate);
+			}
+			if (!charRandoDataList[i].sprites.IsUndefined())
+			{
+				setInstanceVariable(charRandoDataList[i].sprites[0], GML_sprite1, getInstanceVariable(curChar, GML_sprite1));
+				setInstanceVariable(charRandoDataList[i].sprites[0], GML_sprite2, getInstanceVariable(curChar, GML_sprite2));
+				setInstanceVariable(curChar, GML_sprites, charRandoDataList[i].sprites);
+			}
+			RValue skillStruct;
+			g_RunnerInterface.StructCreate(&skillStruct);
+			for (int j = 0; j < 3; j++)
+			{
+				g_RunnerInterface.StructAddInt(&skillStruct, charRandoDataList[i].skillArr[j].c_str(), 0);
+			}
+			setInstanceVariable(curChar, GML_perks, skillStruct);
+		}
 	}
 }

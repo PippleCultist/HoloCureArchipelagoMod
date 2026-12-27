@@ -288,6 +288,31 @@ void initHooks()
 		callbackManagerInterfacePtr->LogToFile(MODNAME, "Failed to register callback for %s", "gml_Script_draw_text_scribble_ext");
 		return;
 	}
+	if (!AurieSuccess(callbackManagerInterfacePtr->RegisterScriptFunctionCallback(MODNAME, "gml_Script_OptionOne@gml_Object_obj_PlayerManager_Other_23", OptionPlayerManagerOther23Before, OptionPlayerManagerOther23After, nullptr)))
+	{
+		callbackManagerInterfacePtr->LogToFile(MODNAME, "Failed to register callback for %s", "gml_Script_OptionOne@gml_Object_obj_PlayerManager_Other_23");
+		return;
+	}
+	if (!AurieSuccess(callbackManagerInterfacePtr->RegisterScriptFunctionCallback(MODNAME, "gml_Script_OptionThree@gml_Object_obj_PlayerManager_Other_23", OptionPlayerManagerOther23Before, OptionPlayerManagerOther23After, nullptr)))
+	{
+		callbackManagerInterfacePtr->LogToFile(MODNAME, "Failed to register callback for %s", "gml_Script_OptionThree@gml_Object_obj_PlayerManager_Other_23");
+		return;
+	}
+	if (!AurieSuccess(callbackManagerInterfacePtr->RegisterScriptFunctionCallback(MODNAME, "gml_Script_OptionFour@gml_Object_obj_PlayerManager_Other_23", OptionPlayerManagerOther23Before, OptionPlayerManagerOther23After, nullptr)))
+	{
+		callbackManagerInterfacePtr->LogToFile(MODNAME, "Failed to register callback for %s", "gml_Script_OptionFour@gml_Object_obj_PlayerManager_Other_23");
+		return;
+	}
+	if (!AurieSuccess(callbackManagerInterfacePtr->RegisterScriptFunctionCallback(MODNAME, "gml_Script_OptionBox@gml_Object_obj_PlayerManager_Other_23", OptionPlayerManagerOther23Before, OptionPlayerManagerOther23After, nullptr)))
+	{
+		callbackManagerInterfacePtr->LogToFile(MODNAME, "Failed to register callback for %s", "gml_Script_OptionBox@gml_Object_obj_PlayerManager_Other_23");
+		return;
+	}
+	if (!AurieSuccess(callbackManagerInterfacePtr->RegisterScriptFunctionCallback(MODNAME, "gml_Script_InitializeCharacter@gml_Object_obj_PlayerManager_Create_0", nullptr, InitializeCharacterPlayerManagerCreateAfter, nullptr)))
+	{
+		callbackManagerInterfacePtr->LogToFile(MODNAME, "Failed to register callback for %s", "gml_Script_InitializeCharacter@gml_Object_obj_PlayerManager_Create_0");
+		return;
+	}
 
 	if (!AurieSuccess(callbackManagerInterfacePtr->RegisterCodeEventCallback(MODNAME, "gml_Object_obj_TitleScreen_Create_0", TitleScreenCreateBefore, nullptr)))
 	{
@@ -337,6 +362,11 @@ void initHooks()
 	if (!AurieSuccess(callbackManagerInterfacePtr->RegisterCodeEventCallback(MODNAME, "gml_Object_obj_Achievements_Step_0", AchievementsStepBefore, nullptr)))
 	{
 		DbgPrintEx(LOG_SEVERITY_ERROR, "Failed to register callback for %s", "gml_Object_obj_Achievements_Step_0");
+		return;
+	}
+	if (!AurieSuccess(callbackManagerInterfacePtr->RegisterCodeEventCallback(MODNAME, "gml_Object_obj_CharacterData_Create_0", nullptr, CharacterDataCreateAfter)))
+	{
+		DbgPrintEx(LOG_SEVERITY_ERROR, "Failed to register callback for %s", "gml_Object_obj_CharacterData_Create_0");
 		return;
 	}
 

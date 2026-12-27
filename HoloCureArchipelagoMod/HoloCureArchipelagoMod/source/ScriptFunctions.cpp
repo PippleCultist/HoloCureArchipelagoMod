@@ -8,6 +8,7 @@
 #include "ArchipelagoMenu.h"
 #include "Constants.h"
 #include <unordered_set>
+#include <stack>
 
 extern CallbackManagerInterface* callbackManagerInterfacePtr;
 
@@ -627,5 +628,53 @@ RValue& DrawTextScribbleExtBefore(CInstance* Self, CInstance* Other, RValue& Ret
 		args[8] = Args[8];
 		return origDrawTextScribbleExtScript(Self, Other, ReturnValue, numArgs, args);
 	}
+	return ReturnValue;
+}
+
+std::stack<int> prevWeaponLimitStack;
+std::stack<int> prevItemLimitStack;
+
+RValue& OptionPlayerManagerOther23Before(CInstance* Self, CInstance* Other, RValue& ReturnValue, int numArgs, RValue** Args)
+{
+	int prevWeaponLimit = getInstanceVariable(Self, GML_weaponLimit).ToInt32();
+	int prevItemLimit = getInstanceVariable(Self, GML_itemLimit).ToInt32();
+
+	prevWeaponLimitStack.push(prevWeaponLimit);
+	prevItemLimitStack.push(prevItemLimit);
+
+	if (g_ModuleInterface->CallBuiltin("array_length", { getInstanceVariable(Self, GML_newWeaponsContainer) }).ToInt32() == 0)
+	{
+		int numberOfOwnedWeapons = getInstanceVariable(Self, GML_numberOfOwnedWeapons).ToInt32();
+		if (numberOfOwnedWeapons < prevWeaponLimit)
+		{
+			setInstanceVariable(Self, GML_weaponLimit, numberOfOwnedWeapons);
+		}
+	}
+	if (g_ModuleInterface->CallBuiltin("array_length", { getInstanceVariable(Self, GML_newItemsContainer) }).ToInt32() == 0)
+	{
+		int numberOfOwnedItems = getInstanceVariable(Self, GML_numberOfOwnedItems).ToInt32();
+		if (numberOfOwnedItems < prevItemLimit)
+		{
+			setInstanceVariable(Self, GML_itemLimit, numberOfOwnedItems);
+		}
+	}
+	return ReturnValue;
+}
+
+RValue& OptionPlayerManagerOther23After(CInstance* Self, CInstance* Other, RValue& ReturnValue, int numArgs, RValue** Args)
+{
+	int prevWeaponLimit = prevWeaponLimitStack.top();
+	int prevItemLimit = prevItemLimitStack.top();
+	prevWeaponLimitStack.pop();
+	prevItemLimitStack.pop();
+	setInstanceVariable(Self, GML_weaponLimit, prevWeaponLimit);
+	setInstanceVariable(Self, GML_itemLimit, prevItemLimit);
+	return ReturnValue;
+}
+
+RValue& InitializeCharacterPlayerManagerCreateAfter(CInstance* Self, CInstance* Other, RValue& ReturnValue, int numArgs, RValue** Args)
+{
+//	RValue playerCharacter = getInstanceVariable(Self, GML_playerCharacter);
+//	setInstanceVariable(playerCharacter, GML_haatoMode, 0);
 	return ReturnValue;
 }
